@@ -2,189 +2,115 @@
 
 **Study smarter, stress less.**
 
-StudyPilot is a planned visual study dashboard that brings schoolwork, calendars, daily plans, and an AI assistant into one workspace. It is designed to stay open on a desk while you study, helping you see what matters today and prepare for what comes next.
+StudyPilot is a Spanish-language web app for planning study time. See deadlines and study sessions on one calendar, check off today's tasks, and keep notes and scanned exams linked to the events they belong to. **Studia**, the built-in assistant, can turn a typed or dictated request into several calendar changes at once.
 
-## Run the local prototype
+**Status** · Working local prototype. The planner runs without an OpenAI API key. Studia chat, document analysis and dictation require one.
 
-Use Node.js 24 and npm. Run `npm ci`, then `npm run dev` and open [StudyPilot](http://localhost:3000). Run `npm run build` to check the production build.
+## Run locally
 
-The Spanish dashboard includes monthly and weekly calendars, event editing, daily checklists, upcoming deadlines, a configurable Pomodoro timer (1–180 minutes) and widget visibility controls. Create an account with a username, email and password, then sign in with either identifier. Use Mi cuenta for your school year, age, subjects, short names and teaching languages. Email verification, recovery and outbound mail are not implemented.
+Use Node.js 24 and npm. From the repository root, install the locked dependencies and start the development server.
 
-The local Node.js server stores accounts, events, preferences, chat history and materials in SQLite under the ignored .studypilot/data directory. Passwords use salted scrypt. Sessions expire after seven days. Use one editing tab per account. Conflicting writes are rejected. Accounts start empty. Legacy browser data is left untouched and is not automatically assigned to any account.
+```sh
+npm ci
+npm run dev -- --hostname 127.0.0.1
+```
 
-Choose Tiempo libre in the event form to protect an inclusive date range or a daily time window with an exclusive end. The app checks event start times and asks before saving conflicts. No reason is collected.
+Open [StudyPilot](http://127.0.0.1:3000), select **Crear una cuenta**, and register with a username, email and password of at least 10 characters. You can sign in with either your username or your email.
 
-### Profile management
+To run the production build locally, stop the development server and run these commands.
 
-Mi cuenta lets you change both sign-in identifiers and write a private bio of up to 240 characters. The bio stays out of Studia requests. Changing your username or email preserves your account ID, events, materials and chat history. Confirmed profile deletion removes the account and its materials and revokes all sessions.
+```sh
+npm run build
+npm start -- --hostname 127.0.0.1
+```
 
-### Context library
+Keep the server on loopback. This version uses local storage on the server and checks for local origins on write requests.
 
-Use Contexto to save notes and files with a title and short description. Storage is scoped to the signed-in account. There is no aggregate application quota. Available disk space, memory and SQLite limits apply. Uploads are buffered in memory. Event forms can link multiple materials. Deleting a material removes its calendar links.
+### Enable Studia
 
-Supported uploads include PDF, JPEG, PNG, WebP and plain text. Each Studia message includes the library index (IDs, titles, descriptions and filenames). When Studia needs a material, the browser sends its contents to OpenAI in a follow-up request. Studia can analyze up to approximately 10 MB of combined materials per request. Plain text file analysis is limited to 150 KB. Removing a material does not erase previous chat replies.
+Set `OPENAI_API_KEY` in a file named `.env` at the repository root, then restart the server.
 
-### Settings
+```dotenv
+OPENAI_API_KEY=your_api_key_here
+```
 
-Open Ajustes at the end of the navigation menu to choose home widgets, proactive reminders and Studia models. Changes save automatically per account. Chat defaults to GPT-6 Luna, with GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra as alternatives. Astra is the highest-cost option and is intended for occasional use. Dictation defaults to GPT-Transcribe. GPT-4o mini Transcribe remains available until its scheduled retirement on February 26, 2027. The server falls back to the default when a saved model is unavailable in the app's list.
+All local accounts use the same server-side key. API usage is billed to its OpenAI project. Keep the key out of client code and Git.
 
-### Studia on localhost
+## Plan your first week
 
-Set `OPENAI_API_KEY` in the ignored root `.env` file and restart the server. Keep this prototype on loopback. Studia requires an authenticated session and shares the server API key across local accounts. Requests include academic profile data and subjects.
+1. **Mi cuenta** — Add your course and subjects. Each subject has a full name, a short label and a teaching language. For example, you can study *Biologia eta Geologia* in Basque, display it as *Bio*, and keep the interface in Spanish.
+2. **Inicio** — Select a date and choose **Nuevo evento**. Color-coded underlines distinguish exams, assignments, homework, study sessions, extracurricular activities and free time. Switch between week and month views to review your schedule.
+3. **Contexto** — Save a note or upload a file with a title and description. Open an event and choose **Enlazar contexto** to attach one or more materials.
+4. **Ajustes** — Choose which widgets appear on Home, select chat and dictation models, and optionally enable proactive reminders.
 
-The home widget and Studia tab share a single conversation. Both support text, voice, and undo. The widget shows the latest reply. Home suggestions rotate locally every 15 minutes and on entering Home. Optional proactive messages are off by default. Enable them in Ajustes for occasional in-app reminders while the page is visible between 08:00 and 21:00 local time. Local rules evaluate conflicts, deadlines, exams without revision, upcoming activities and exams following breaks. They schedule the next relevant check, suppress repeats and respect protected time. No background worker runs when the app is closed.
+New accounts start empty. Data from the earlier browser-only prototype is not automatically imported.
 
-Dictation runs until you cancel or confirm. Confirming sends audio to OpenAI for transcription and adds editable text to the draft. The upload limit is 25 MB per request. Sending the draft shares the text, local date and time, calendar and up to six recent exchanges with OpenAI. A request can create, edit or delete multiple events together. Undo restores the whole batch until another calendar change, chat reset or page reload. The trash button clears account chat history after confirmation and preserves calendar events.
+### Daily planning and time off
 
-The following sections describe the broader product vision.
+The daily plan shows activities in time order. Completing a revision session leaves the exam on your calendar. Extracurricular activities and free time appear in the plan without counting toward task progress. The Pomodoro timer supports sessions from 1 to 180 minutes.
 
-## The idea
+Choose **Tiempo libre** to reserve a day, an inclusive date range, or the same hours on several days. No reason is required. StudyPilot asks for confirmation if a new or rescheduled event starts inside protected time. A block from 16:00 to 18:00 permits an event starting at 18:00. The check uses start times and does not detect an earlier activity running into a block.
 
-Students juggle homework, assignments, exams, extracurricular activities, and personal time. StudyPilot will connect these commitments to a realistic study plan, with help from **Studia**, an assistant powered by the OpenAI API.
+## Working with Studia
 
-The first release will be a responsive web application designed primarily for desktop and tablet, with mobile access. Its interface will initially be in Spanish.
+The **Studia** tab and Home widget share one conversation. The widget shows the latest reply and lets you send messages without leaving the calendar. Try this request in the Spanish interface.
 
-## A visual home for studying
+> Apunta para mañana un examen de Inglés a las 9, un repaso de Bio a las 16 y piano como extraescolar a las 18.
 
-The home screen will combine a calendar with useful widgets:
+Studia can create, edit and delete several events in one request. **Deshacer último cambio** restores the whole batch until the next calendar change, chat reset or page reload. Clearing the conversation removes its history from your account and keeps your calendar intact.
 
-- **Today's plan:** Study sessions and tasks you can check off as you finish them.
-- **Upcoming deadlines:** Homework, assignments, and exams that need attention.
-- **A message from Studia:** A personalized greeting, encouragement, or timely suggestion based on your schedule.
-- **Pomodoro timer:** A simple way to start a focused study session.
+**Dictation** shows a live waveform and elapsed time. Cancel to discard the recording or confirm to send it for transcription. Review the editable draft before sending it to Studia. Recording has no one-minute cutoff. Requests are limited to 25 MB and messages to 8,000 characters.
 
-Example messages, translated here into English, include “Good morning, Martín,” “Good luck with your math exam!” and “Your biology exam is in two weeks. Let's spread out your revision.”
+### Model choices
 
-The visual direction is inspired by attractive, well-organized study notes. The color palette, typography, and detailed layouts are still to be defined.
+| Feature | Default | Other options |
+| --- | --- | --- |
+| Chat and calendar actions | GPT-6 Luna | GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3 Astra |
+| Dictation | GPT-Transcribe | GPT-4o mini Transcribe through February 25, 2027 UTC |
 
-### Calendar and event details
+Astra is the highest-cost chat option in the app. Model preferences are saved per account. The server falls back to the default when a saved option leaves the [model list](app/models.ts).
 
-Calendar entries will use a different colored underline for each event type, supported by labels and icons so meaning does not depend on color alone.
+### When Studia suggests something
 
-Planned event types include:
+Home greetings rotate when you enter Home and every 15 minutes. Proactive messages are **off by default**. When enabled, local rules look for conflicting events, approaching deadlines, exams without planned revision and exams shortly after a break.
 
-- Homework and assignments.
-- Exams and tests.
-- Study and revision sessions.
-- Extracurricular activities, including activities that do not require studying.
+These checks run while the page is visible between 08:00 and 21:00 local time. They respect protected time, suppress repeated suggestions and make no API calls. There is no background worker or email delivery when the app is closed.
 
-Selecting an entry will open its details, such as its subject, description, date, topics, and completion status. Academic commitments and preparation sessions will be separate: completing a revision session will not mark the associated exam as completed.
+## Data and privacy
 
-Extracurricular activities will help Studia account for occupied time when planning. Activities that require practice or preparation can also have related sessions. Recurring schedules and optional travel time are planned; protected, fixed time blocks are a proposed addition.
-
-## Getting started
-
-Account setup will collect the information needed to personalize the experience:
-
-| Information | Purpose |
+| Data | Where it goes |
 | --- | --- |
-| Age | Age-appropriate personalization; the exact data needed remains to be defined. |
-| Education stage and year | Support primary school, secondary school, vocational training, university, and custom paths. |
-| Interface language | Spanish for the initial release, with additional languages considered later. |
-| Subjects | Store a full name, a short display name, and a language for each subject. |
-| Availability | Describe study hours, existing commitments, and preferred rest periods. |
+| Accounts, academic profiles, events, chat history, materials and widget preferences | SQLite on the local server under `.studypilot/data/` |
+| Pomodoro duration, menu state and greeting rotation | Browser storage, keyed by account |
+| Sent chat messages | OpenAI receives the message, local date and time, calendar, subjects, age and course if supplied, up to six recent exchanges and the Contexto index |
+| Notes and files | The index includes IDs, titles, descriptions and filenames. Studia can request relevant contents in a follow-up call to OpenAI. |
+| Confirmed recordings | OpenAI receives the audio for transcription. The transcript stays in the draft until you send it. |
 
-A subject might be named “Biologia eta Geologia,” displayed as “Bio,” and taught in Basque while the application interface remains in Spanish. Subject language and preferred conversation language are distinct settings.
+**Contexto** accepts PDF, JPEG, PNG, WebP and plain text. There is no per-account storage quota. Disk space, memory and SQLite limits apply. Uploads are buffered in memory. Studia can analyze about 10 MB of combined materials per request, with a 150 KB limit for plain text files. Deleting a material removes its calendar links but leaves earlier chat replies in place.
 
-Profile information and subjects should remain editable after setup. Availability can be collected after the core profile to keep onboarding manageable.
+**Mi cuenta** lets you edit your username, email, age, course and a private bio of up to 240 characters. The bio stays out of Studia requests. Changing either sign-in identifier preserves your account data. Confirming **Borrar perfil** deletes the account, its calendar, conversation and materials, and revokes all its sessions.
 
-Students joining partway through a course will be able to add previous results instead of starting with an empty academic history.
+Passwords are hashed with salted scrypt. Sessions use HTTP-only cookies and expire after seven days. Use one editing tab per account. The server rejects conflicting planner saves.
 
-## Meet Studia
+## Development
 
-Studia will support both text chat and voice input. Students will be able to ask it to create or update commitments, organize study time, change dashboard widgets, and help with schoolwork.
+StudyPilot uses Next.js, React, TypeScript, CSS and Node's built-in SQLite module.
 
-For example:
+| Area | Source |
+| --- | --- |
+| Dashboard, calendar and settings | [page.tsx](app/page.tsx), [planner.ts](app/planner.ts), [style.css](app/style.css) |
+| Accounts and sessions | [Account.tsx](app/Account.tsx), [server.ts](app/server.ts), [account route](app/api/account/route.ts) |
+| Chat, dictation and model requests | [Studia.tsx](app/Studia.tsx), [Studia route](app/api/studia/route.ts) |
+| Calendar actions and proactive rules | [actions.ts](app/actions.ts), [signals.ts](app/signals.ts) |
+| Notes and files | [Context.tsx](app/Context.tsx), [materials route](app/api/materials/route.ts) |
 
-> “Add a comprehensive biology exam in two weeks covering chapters 3, 4, and 5.”
+Write code, comments, documentation and commit messages in English. Keep interface copy in Spanish. Use fictional examples and fixtures. Never commit credentials, local databases, private recordings or student records.
 
-Studia should extract the relevant details, ask about missing or ambiguous information, and display concrete dates when interpreting relative expressions such as “in two weeks.”
+## Roadmap
 
-### Proactive planning
+The following features are planned or under consideration.
 
-Studia is intended to do more than respond to requests. It will use deadlines, availability, recorded progress, and academic history to recommend when to study and how to distribute preparation over time.
-
-The agreed direction is broad autonomy over supported planning and dashboard actions inside StudyPilot: Studia can make changes, then notify the user and provide an easy way to undo them. A change history should make both individual edits and larger schedule reorganizations reviewable and reversible.
-
-This autonomy applies to defined application capabilities. It does not imply unrestricted access to accounts, external services, or arbitrary actions. The supported actions and their boundaries will be specified during technical design.
-
-Proactive suggestions will appear inside the app. Optional notifications should include frequency controls and quiet hours.
-
-Studia's detailed instructions, tools, and initial prompt will be designed later. Its role is to offer practical, supportive help without blame or comparisons with other students.
-
-### Learning from results
-
-Students will be able to record results for exams and assignments, including:
-
-- The associated subject and assessment.
-- The grade and its scale, such as 0–10 or 0–100.
-- Optional notes about difficult topics, preparation, or how the assessment went.
-
-Studia can use this history alongside recorded study sessions to suggest changes. For example, it might recommend starting earlier for a comprehensive exam or spending more time practicing a topic that was difficult in a previous test.
-
-A grade alone does not explain an outcome. Recommendations should account for the student's context and feedback instead of assuming that every lower result requires more study hours.
-
-### Report card imports
-
-A later phase will explore importing previous evaluations from a PDF or photograph:
-
-1. Upload a report card during setup or afterward.
-2. Review the subjects, grades, and evaluation period extracted by Studia.
-3. Correct the information and resolve uncertain subject matches.
-4. Confirm the results before adding them to the academic history.
-
-Manual result entry will remain available. Users should be able to delete the original upload after reviewing it, and the application should retain only the academic information needed for its features.
-
-## The SP family
-
-A navigation menu will provide access to additional StudyPilot tools. Future tool names will likely use the **SP** prefix. Their purpose and scope have not been decided yet.
-
-The first dashboard will focus on a small set of useful widgets, with visibility controls. More advanced customization and additional SP applications can follow later.
-
-## Proposed roadmap
-
-This roadmap is a planning baseline, not a release commitment.
-
-### Phase 1 — Core study experience
-
-- Account setup, academic profile, subjects, and availability.
-- Manual creation, editing, and completion of academic commitments.
-- A visual calendar and daily checklist with study sessions and extracurricular commitments.
-- Home widgets for the daily plan, upcoming deadlines, Studia's message, and a simple Pomodoro timer.
-- Studia text chat and voice input for supported planning actions.
-- Initial proactive recommendations, change notifications, undo, and change history.
-- Manual grade entry and basic recommendations informed by academic history.
-- A Spanish interface with per-subject language settings.
-
-### Phase 2 — Deeper personalization
-
-- Report card extraction from PDFs and photographs, with user review.
-- More adaptive planning based on progress, results, and student feedback.
-- More advanced dashboard and widget customization.
-- Expanded notification preferences.
-
-### Future exploration
-
-- Additional SP tools.
-- More interface languages.
-- Further features based on real student feedback.
-
-## Privacy and responsible design
-
-StudyPilot is intended for students across different education stages, including minors. Profiles, schedules, grades, voice recordings, and report cards can contain personal information.
-
-Before implementation, the project needs to define data minimization, account access, retention and deletion, age-appropriate account requirements, and which information is sent to AI services. AI-generated interpretations and recommendations can be inaccurate; extracted results must be reviewable, and planning changes must be understandable and reversible.
-
-## Development conventions
-
-- **English is the repository language:** source identifiers, code comments, documentation, commit messages, and other developer-facing material should be written in English.
-- **Spanish is the initial product language:** user-facing interface text will be in Spanish, with subject-specific language support where relevant.
-- This is a **public repository**. Never commit API keys, credentials, real student records, report cards, private audio, or other personal data. Examples and fixtures must use fictional data.
-- OpenAI API credentials must remain server-side and must not be exposed in browser code.
-- Document implemented behavior separately from planned features.
-
-## Technical decisions still open
-
-The prototype uses Next.js, TypeScript and CSS, with per-account model preferences for chat and dictation. The local prototype uses SQLite and cookie sessions. Production hosting remains open.
-
-Other open decisions include the final visual system, grading models across education stages, exact calendar views, Studia's supported actions, and data handling policies.
+- **Academic results** — Record grades and grading scales by subject, review extracted report card data before saving it, and adapt revision suggestions to results and student feedback.
+- **Planning** — Add recurring activities, travel time, weekly availability and a persistent history of calendar changes.
+- **Accounts and notifications** — Add email verification, password recovery, optional email reminders and background processing.
+- **Personalization** — Explore more interface languages, dashboard layouts and additional SP tools.
