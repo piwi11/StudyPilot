@@ -8,7 +8,13 @@ StudyPilot is a planned visual study dashboard that brings schoolwork, calendars
 
 Use Node.js 24 and npm. Run `npm ci`, then `npm run dev` and open [StudyPilot](http://localhost:3000). Run `npm run build` to check the production build.
 
-The Spanish dashboard includes monthly and weekly calendars, event editing, daily checklists, upcoming deadlines, a 25-minute timer and widget visibility controls. Sample events appear on first use. Events and preferences stay in browser storage. Studia's greeting follows local rules. Accounts, synchronization and AI integration are still planned.
+The Spanish dashboard includes monthly and weekly calendars, event editing, daily checklists, upcoming deadlines, a configurable Pomodoro timer (1–180 minutes) and widget visibility controls. Sample events appear on first use. Events, chat history and preferences stay in browser storage. Studia's greeting follows local rules. Accounts and synchronization are still planned.
+
+### Studia on localhost
+
+Set `OPENAI_API_KEY` in the ignored root `.env` file and restart the server. Keep this prototype on loopback. The API route has no user authentication or usage limits.
+
+Open Studia for a single conversation or use the microphone shortcut. Stop recording within one minute and choose whether to send or discard the clip. Sent audio goes to OpenAI for transcription. The text, local date and time, calendar and up to six recent exchanges go to OpenAI for a response. A request can create, edit or delete multiple events together. Undo restores the whole batch until another calendar change, chat reset or page reload. The trash button clears local chat history after confirmation and preserves calendar events.
 
 The following sections describe the broader product vision.
 
@@ -159,6 +165,6 @@ Before implementation, the project needs to define data minimization, account ac
 
 ## Technical decisions still open
 
-The prototype uses Next.js, TypeScript and CSS. Database, authentication, hosting, OpenAI model and voice processing decisions remain open.
+The prototype uses Next.js, TypeScript and CSS, with GPT-4.1 mini for chat and GPT-4o mini Transcribe for audio. Database, authentication and hosting decisions remain open.
 
 Other open decisions include the final visual system, grading models across education stages, exact calendar views, Studia's supported actions, and data handling policies.

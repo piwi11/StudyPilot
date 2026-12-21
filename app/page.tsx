@@ -21,12 +21,25 @@ import {
   NotebookPen,
 } from "lucide-react";
 import { categories, Entry, shift, key, samples } from "./planner";
+import Studia from "./Studia";
 
 const isTask = (entry: Entry) => entry.kind !== 4;
 
 function Focus() {
+  const [minutes, setMinutes] = useState(25);
+  const duration = minutes * 60;
+  const editor = useRef<HTMLDialogElement>(null);
   const [seconds, setSeconds] = useState(1500),
     [end, setEnd] = useState(0);
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem("focus-minutes"));
+      if (Number.isInteger(saved) && saved >= 1 && saved <= 180) {
+        setMinutes(saved);
+        setSeconds(saved * 60);
+      }
+    } catch {}
+  }, []);
   useEffect(() => {
     if (!end) return;
     const id = setInterval(() => {
@@ -40,7 +53,59 @@ function Focus() {
     <section id="timer">
       <h2>
         <Timer /> Pomodoro
+        <button
+          title="Editar duración"
+          aria-label="Editar duración"
+          onClick={() => editor.current?.showModal()}
+        >
+          <Settings2 />
+        </button>
       </h2>
+      <dialog ref={editor}>
+        <form
+          key={minutes}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = Number(
+              new FormData(event.currentTarget).get("minutes"),
+            );
+            setMinutes(value);
+            setSeconds(value * 60);
+            setEnd(0);
+            try {
+              localStorage.setItem("focus-minutes", String(value));
+            } catch {}
+            editor.current?.close();
+          }}
+        >
+          <h2>Duración del Pomodoro</h2>
+          <label>
+            Minutos (1–180)
+            <input
+              type="number"
+              name="minutes"
+              min="1"
+              max="180"
+              required
+              defaultValue={minutes}
+            />
+          </label>
+          <div className="row">
+            <button
+              type="button"
+              onClick={(event) => {
+                event.currentTarget.form?.reset();
+                editor.current?.close();
+              }}
+            >
+              Cancelar
+            </button>
+            <button className="primary">
+              {seconds !== duration ? "Guardar y reiniciar" : "Guardar"}
+            </button>
+          </div>
+        </form>
+      </dialog>
       <strong>
         {String(Math.floor(seconds / 60)).padStart(2, "0")}:
         {String(seconds % 60).padStart(2, "0")}
@@ -49,16 +114,20 @@ function Focus() {
         <button
           className="primary"
           onClick={() =>
-            setEnd(end ? 0 : Date.now() + (seconds || 1500) * 1000)
+            setEnd(end ? 0 : Date.now() + (seconds || duration) * 1000)
           }
         >
           {end ? <Pause /> : <Play />}
-          {end ? "Pausar" : seconds === 1500 ? "Empezar" : "Reanudar"}
+          {end
+            ? "Pausar"
+            : !seconds || seconds === duration
+              ? "Empezar"
+              : "Reanudar"}
         </button>
         <button
           aria-label="Reiniciar"
           onClick={() => {
-            setSeconds(1500);
+            setSeconds(duration);
             setEnd(0);
           }}
         >
@@ -69,6 +138,7 @@ function Focus() {
   );
 }
 export default function Page() {
+  const [chat, setChat] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
@@ -182,8 +252,10 @@ export default function Page() {
         </b>
         <button
           title="Inicio"
+          aria-current={!chat ? "page" : undefined}
           aria-label="Inicio"
           onClick={() => {
+            setChat(false);
             setDate(new Date());
             window.scrollTo(0, 0);
           }}
@@ -191,8 +263,17 @@ export default function Page() {
           <House />
           <span>Inicio</span>
         </button>
+        <button
+          title="Studia"
+          aria-label="Studia"
+          aria-current={chat ? "page" : undefined}
+          onClick={() => setChat(true)}
+        >
+          <Sparkles />
+          <span>Studia</span>
+        </button>
       </nav>
-      <main>
+      <main hidden={chat}>
         <header>
           <div>
             <h1>
@@ -404,6 +485,12 @@ export default function Page() {
           </aside>
         </article>
       </main>
+      <Studia
+        items={items}
+        update={setItems}
+        open={chat}
+        show={() => setChat(true)}
+      />
       <dialog ref={modal}>
         <button
           style={{ float: "right" }}
