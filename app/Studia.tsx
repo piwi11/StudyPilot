@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Mic, Send, Square, Sparkles, Trash2, X } from "lucide-react";
+import { Mic, Send, Check, Sparkles, Trash2, X } from "lucide-react";
 import { reviewSchedule, key, type Entry } from "./planner";
 import { applyAction } from "./actions";
 import type { Resource } from "./Context";
@@ -35,7 +35,52 @@ export default function Studia({
   proactive: boolean;
 }) {
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState("");
+  const busy = Boolean(phase);
+  const [step, setStep] = useState(0);
+  const [typed, setTyped] = useState<{ turn: Turn; shown: string }>();
+  const [started, setStarted] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
+  const [bars, setBars] = useState<number[]>([]);
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    setStep(0);
+    if (!phase) return;
+    const id = setInterval(() => setStep((n) => n + 1), 2400);
+    return () => clearInterval(id);
+  }, [phase]);
+  const phrases =
+    phase === "chat"
+      ? ["Pensando…", "Preparando la respuesta…", "Un momento más…"]
+      : phase === "context"
+        ? ["Consultando tus materiales…", "Revisando el contenido…"]
+        : phase === "voice"
+          ? ["Transcribiendo…", "Pasando tu voz a texto…"]
+          : ["Activando el micrófono…"];
+  const status = (
+    <span className="thinking" role="status" key={step}>
+      {phrases[step % phrases.length]}
+    </span>
+  );
+  const latest = history.at(-1);
+  const reply = latest === typed?.turn ? typed?.shown : latest?.reply;
+  useEffect(() => {
+    if (!typed || typed.turn !== latest) return;
+    const turn = typed.turn;
+    const chars = Array.from(turn.reply);
+    const start = performance.now();
+    const id = setInterval(() => {
+      const count = Math.ceil(
+        (performance.now() - start) * Math.max(0.065, chars.length / 5000),
+      );
+      if (count >= chars.length) {
+        clearInterval(id);
+        setTyped(undefined);
+      } else setTyped({ turn, shown: chars.slice(0, count).join("") });
+    }, 32);
+    return () => clearInterval(id);
+  }, [typed?.turn, latest]);
+
   const [error, setError] = useState("");
   const [recording, setRecording] = useState(false);
   const [clip, setClip] = useState<Blob>();
@@ -57,8 +102,14 @@ export default function Studia({
   }, []);
   useEffect(() => {
     if (open) bottom.current?.scrollIntoView({ block: "nearest" });
-  }, [history, open, busy]);
+  }, [history, open, busy, reply]);
   function save(turn: Turn) {
+    if (
+      turn.message &&
+      turn.message !== "Deshacer" &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      setTyped({ turn, shown: "" });
     setHistory((old) => [...old, turn]);
   }
   useEffect(() => {
@@ -135,8 +186,8 @@ export default function Studia({
       setError("No se pudo borrar el historial de tu cuenta.");
     }
   }
-  async function send(audio?: Blob) {
-    setBusy(true);
+  async function send() {
+    setPhase("chat");
     setError("");
     const before = current.current;
     try {
@@ -160,13 +211,7 @@ export default function Studia({
           recent: history.slice(-6),
         }),
       );
-      if (audio)
-        form.set(
-          "audio",
-          audio,
-          audio.type.includes("mp4") ? "voice.mp4" : "voice.webm",
-        );
-      else form.set("message", text);
+      form.set("message", text);
       const res = await fetch("/api/studia", {
         headers: { "x-account": user.id },
         method: "POST",
@@ -191,7 +236,7 @@ export default function Studia({
           );
           return;
         }
-        form.delete("audio");
+        setPhase("context");
         form.set("message", data.message);
         form.set(
           "materials",
@@ -235,51 +280,108 @@ export default function Studia({
             reply:
               "He conservado tu tiempo libre. No se ha aplicado ningún cambio.",
           });
-          if (!audio) setText("");
+          setText("");
           return;
         }
         update(after);
         setUndo({ before, after });
       }
       save({ message: data.message, reply: data.reply });
-      if (!audio) setText("");
+      setText("");
     } catch {
       setError(
         "No pude completar la petición. Revisa la conexión y vuelve a intentarlo.",
       );
     } finally {
-      setBusy(false);
+      setPhase("");
     }
   }
+  async function transcribe(audio: Blob) {
+    setClip(audio);
+    setPhase("voice");
+    setError("");
+    try {
+      const form = new FormData();
+      const ext = audio.type.includes("mp4")
+        ? "mp4"
+        : audio.type.includes("ogg")
+          ? "ogg"
+          : "webm";
+      form.set("audio", audio, "voice." + ext);
+      const res = await fetch("/api/studia", {
+        method: "POST",
+        headers: { "x-account": user.id },
+        body: form,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error);
+        return;
+      }
+      setText((old) => [old.trimEnd(), data.message].filter(Boolean).join(" "));
+      setClip(undefined);
+      requestAnimationFrame(() => input.current?.focus());
+    } catch {
+      setError("No se pudo transcribir el audio. Puedes reintentarlo.");
+    } finally {
+      setPhase("");
+    }
+  }
+  useEffect(() => {
+    const stream = recorder.current?.stream;
+    if (!recording || !stream) return;
+    let ctx: AudioContext | undefined, analyser: AnalyserNode | undefined;
+    try {
+      ctx = new AudioContext();
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      void ctx.resume();
+    } catch {
+      analyser = undefined;
+    }
+    const samples = new Uint8Array(512);
+    const id = setInterval(() => {
+      setElapsed(Math.floor((Date.now() - started) / 1000));
+      analyser?.getByteTimeDomainData(samples);
+      const peak = analyser
+        ? samples.reduce((m, v) => Math.max(m, Math.abs(v - 128)), 0)
+        : 0;
+      setBars((old) => [...old.slice(-89), Math.min(28, 3 + peak * 0.65)]);
+    }, 75);
+    return () => {
+      clearInterval(id);
+      void ctx?.close();
+    };
+  }, [recording, started]);
   async function record() {
-    setBusy(true);
+    setPhase("mic");
     setError("");
     let stream: MediaStream | undefined;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const r = new MediaRecorder(stream);
+      const r = new MediaRecorder(stream, { audioBitsPerSecond: 48000 });
       recorder.current = r;
       const chunks: Blob[] = [];
       r.ondataavailable = (e) => chunks.push(e.data);
-      const timeout = setTimeout(() => {
-        if (r.state === "recording") stop(false);
-      }, 60000);
       r.onstop = () => {
-        clearTimeout(timeout);
         r.stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
         if (recorder.current === r) {
           recorder.current = null;
-          setClip(new Blob(chunks, { type: r.mimeType }));
+          void transcribe(new Blob(chunks, { type: r.mimeType }));
         }
       };
-      r.start();
+      r.start(1000);
+      setBars([]);
+      setElapsed(0);
+      setStarted(Date.now());
       setRecording(true);
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
       setError("No se pudo grabar. Comprueba el permiso del micrófono.");
     } finally {
-      setBusy(false);
+      setPhase("");
     }
   }
   function stop(cancel: boolean) {
@@ -316,30 +418,51 @@ export default function Studia({
           Deshacer último cambio
         </button>
       )}
+      {text.length > 8000 && (
+        <p>Divide el mensaje en partes de hasta 8000 caracteres.</p>
+      )}
       {error && <p role="alert">{error}</p>}
       {clip ? (
-        <div className="row">
-          Audio listo
-          <button onClick={() => setClip(undefined)}>Descartar</button>
-          <button
-            className="primary"
-            onClick={() => {
-              setClip(undefined);
-              void send(clip);
-            }}
-          >
-            Enviar audio
-          </button>
-        </div>
+        busy ? (
+          <div className="voice-bar">{status}</div>
+        ) : (
+          <div className="row">
+            <button
+              onClick={() => {
+                setClip(undefined);
+                setError("");
+              }}
+            >
+              Descartar
+            </button>
+            <button onClick={() => transcribe(clip)}>Reintentar</button>
+          </div>
+        )
       ) : recording ? (
-        <div className="row">
-          Grabando · máximo 1 min
-          <button onClick={() => stop(true)} aria-label="Cancelar audio">
+        <div className="voice-bar">
+          <button
+            title="Cancelar audio"
+            aria-label="Cancelar audio"
+            onClick={() => stop(true)}
+          >
             <X />
           </button>
-          <button className="primary" onClick={() => stop(false)}>
-            <Square />
-            Detener
+          <div className="wave" aria-hidden="true">
+            {bars.map((h, i) => (
+              <i key={i} style={{ height: h }} />
+            ))}
+          </div>
+          <span>
+            {String(Math.floor(elapsed / 60)).padStart(2, "0")}:
+            {String(elapsed % 60).padStart(2, "0")}
+          </span>
+          <button
+            className="primary"
+            title="Detener y transcribir"
+            aria-label="Detener y transcribir"
+            onClick={() => stop(false)}
+          >
+            <Check />
           </button>
         </div>
       ) : (
@@ -347,7 +470,7 @@ export default function Studia({
           className="row"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!busy && text.trim()) void send();
+            if (!busy && text.trim() && text.length <= 8000) void send();
           }}
         >
           {mic}
@@ -355,8 +478,12 @@ export default function Studia({
             rows={1}
             maxLength={8000}
             aria-label="Mensaje"
-            placeholder="Escribe a Studia…"
-            value={text}
+            placeholder={
+              phase === "mic" ? "Activando micrófono…" : "Escribe a Studia…"
+            }
+            value={
+              open && (phase === "chat" || phase === "context") ? "" : text
+            }
             disabled={busy}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -372,7 +499,7 @@ export default function Studia({
           />
           <button
             className="primary"
-            disabled={busy || !text.trim()}
+            disabled={busy || !text.trim() || text.length > 8000}
             aria-label="Enviar"
           >
             <Send />
@@ -383,6 +510,9 @@ export default function Studia({
   );
   return (
     <>
+      {!open && !widget && recording && (
+        <div className="floating-voice">{controls}</div>
+      )}
       {!open &&
         widget &&
         createPortal(
@@ -392,9 +522,9 @@ export default function Studia({
               Studia
             </h2>
             <div className="last-reply" aria-live="polite">
-              {busy
-                ? "Un momento…"
-                : history.at(-1)?.reply || "¿Qué quieres organizar hoy?"}
+              {phase === "chat" || phase === "context"
+                ? status
+                : (reply ?? "¿Qué quieres organizar hoy?")}
             </div>
             {controls}
           </>,
@@ -419,10 +549,15 @@ export default function Studia({
           {history.map((turn, i) => (
             <div key={i}>
               {turn.message && <p className="question">{turn.message}</p>}
-              <p>{turn.reply}</p>
+              <p>{turn === latest ? reply : turn.reply}</p>
             </div>
           ))}
-          {busy && <p>Un momento…</p>}
+          {(phase === "chat" || phase === "context") && (
+            <>
+              <p className="question">{text}</p>
+              <p>{status}</p>
+            </>
+          )}
           <div ref={bottom} />
         </section>
         {open && controls}

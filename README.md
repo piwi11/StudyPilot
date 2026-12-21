@@ -24,13 +24,17 @@ Use Contexto to save notes and files with a title and short description. Storage
 
 Supported uploads include PDF, JPEG, PNG, WebP and plain text. Each Studia message includes the library index (IDs, titles, descriptions and filenames). When Studia needs a material, the browser sends its contents to OpenAI in a follow-up request. Studia can analyze up to approximately 10 MB of combined materials per request. Plain text file analysis is limited to 150 KB. Removing a material does not erase previous chat replies.
 
+### Settings
+
+Open Ajustes at the end of the navigation menu to choose home widgets, proactive reminders and Studia models. Changes save automatically per account. Chat defaults to GPT-6 Luna, with GPT-6.1 Terra and GPT-6.2 Sol as alternatives. Dictation defaults to GPT-Transcribe. GPT-4o mini Transcribe remains available until its scheduled retirement on February 26, 2027. The server falls back to the default when a saved model is unavailable in the app's list.
+
 ### Studia on localhost
 
 Set `OPENAI_API_KEY` in the ignored root `.env` file and restart the server. Keep this prototype on loopback. Studia requires an authenticated session and shares the server API key across local accounts. Requests include academic profile data and subjects.
 
-The home widget and Studia tab share a single conversation. Both support text, voice, and undo. The widget shows the latest reply. Home suggestions rotate locally every 15 minutes and on entering Home. Optional proactive messages are off by default. Enable them in the widget controls for occasional in-app reminders while the page is visible between 08:00 and 21:00 local time. Local rules evaluate conflicts, deadlines, exams without revision, upcoming activities and exams following breaks. They schedule the next relevant check, suppress repeats and respect protected time. No background worker runs when the app is closed.
+The home widget and Studia tab share a single conversation. Both support text, voice, and undo. The widget shows the latest reply. Home suggestions rotate locally every 15 minutes and on entering Home. Optional proactive messages are off by default. Enable them in Ajustes for occasional in-app reminders while the page is visible between 08:00 and 21:00 local time. Local rules evaluate conflicts, deadlines, exams without revision, upcoming activities and exams following breaks. They schedule the next relevant check, suppress repeats and respect protected time. No background worker runs when the app is closed.
 
-Stop recording within one minute and choose whether to send or discard the clip. Sent audio goes to OpenAI for transcription. The text, local date and time, calendar and up to six recent exchanges go to OpenAI for a response. A request can create, edit or delete multiple events together. Undo restores the whole batch until another calendar change, chat reset or page reload. The trash button clears local chat history after confirmation and preserves calendar events.
+Dictation runs until you cancel or confirm. Confirming sends audio to OpenAI for transcription and adds editable text to the draft. The upload limit is 25 MB per request. Sending the draft shares the text, local date and time, calendar and up to six recent exchanges with OpenAI. A request can create, edit or delete multiple events together. Undo restores the whole batch until another calendar change, chat reset or page reload. The trash button clears account chat history after confirmation and preserves calendar events.
 
 The following sections describe the broader product vision.
 
@@ -181,6 +185,6 @@ Before implementation, the project needs to define data minimization, account ac
 
 ## Technical decisions still open
 
-The prototype uses Next.js, TypeScript and CSS, with GPT-4.1 mini for chat and GPT-4o mini Transcribe for audio. The local prototype uses SQLite and cookie sessions. Production hosting remains open.
+The prototype uses Next.js, TypeScript and CSS, with per-account model preferences for chat and dictation. The local prototype uses SQLite and cookie sessions. Production hosting remains open.
 
 Other open decisions include the final visual system, grading models across education stages, exact calendar views, Studia's supported actions, and data handling policies.

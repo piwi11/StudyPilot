@@ -1106,3 +1106,156 @@ main[hidden] {
     font-size: 13px;
   }
 }
+.voice-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 620px);
+  border-radius: 28px;
+  background: #fffef9;
+  border: 1px solid #dedacc;
+  padding: 6px;
+  box-shadow: 0 3px 8px #6349210b;
+  font-variant-numeric: tabular-nums;
+}
+.voice-bar button,
+#studia-widget .voice-bar button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  flex: none;
+}
+.wave {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  height: 32px;
+  background: radial-gradient(#9cafa2 1px, transparent 1px) left center/5px 5px
+    repeat-x;
+}
+.wave i {
+  background: #344f43;
+  flex: none;
+  width: 3px;
+  border-radius: 4px;
+}
+.floating-voice {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 460px);
+  z-index: 10;
+}
+.thinking {
+  color: #65587a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thinking {
+    display: inline-block;
+    animation:
+      appear 0.24s ease-out,
+      pulse 1.65s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.6;
+    }
+  }
+}
+@media (min-width: 1181px) {
+  nav {
+    display: flex;
+    flex-direction: column;
+  }
+  nav button.settings-link {
+    margin-top: auto;
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 1180px) {
+  nav .settings-link {
+    margin-left: auto;
+    position: sticky;
+    right: 0;
+    background: #fffcf5;
+  }
+}
+.preferences h2 {
+  text-transform: none;
+}
+.preferences section:first-child h2 svg {
+  color: #946428;
+}
+.preferences section:last-child h2 svg {
+  color: #806298;
+}
+.preferences p,
+.preferences small {
+  color: #6e685f;
+  font-size: 14px;
+}
+.preferences label {
+  margin: 22px 0 4px;
+  font-weight: 800;
+}
+.preferences label span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.preferences select {
+  margin-top: 7px;
+  background: #faf7ed;
+  padding: 12px;
+  cursor: pointer;
+}
+.switches {
+  margin-top: 20px;
+}
+.switches label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px dashed #ded9ce;
+  margin: 0;
+  padding: 16px 0;
+  cursor: pointer;
+}
+.switches input {
+  order: 1;
+  appearance: none;
+  background: #d6d3cb;
+  width: 42px;
+  height: 24px;
+  border-radius: 20px;
+  padding: 3px;
+  margin: 0;
+}
+.switches input:before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0002;
+}
+.switches input:checked {
+  background: #426352;
+}
+.switches input:checked:before {
+  transform: translateX(18px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .switches input:before {
+    transition: transform 0.18s ease;
+  }
+}

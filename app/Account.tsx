@@ -24,6 +24,8 @@ export type Turn = {
   sentAt?: number;
 };
 export type State = {
+  chatModel: string;
+  voiceModel: string;
   items: Entry[];
   hidden: string[];
   subjects: Subject[];

@@ -9,6 +9,9 @@ import {
   UserRound,
   Timer,
   Settings2,
+  Settings,
+  LayoutGrid,
+  Mic,
   Plus,
   ChevronLeft,
   ChevronRight,
@@ -30,6 +33,7 @@ import {
   shift,
   key,
 } from "./planner";
+import { chatModels, availableVoiceModels, selectModel } from "./models";
 import Studia from "./Studia";
 import { Context, library, ResourceLink, type Resource } from "./Context";
 
@@ -154,6 +158,13 @@ export default function Page() {
 function Dashboard({ user: initial }: { user: User }) {
   const [user, setUser] = useState(initial);
   const name = user.username;
+  const voices = availableVoiceModels();
+  const [chatModel, setChatModel] = useState(() =>
+    selectModel(chatModels, user.state.chatModel),
+  );
+  const [voiceModel, setVoiceModel] = useState(() =>
+    selectModel(voices, user.state.voiceModel),
+  );
   const [subjects, setSubjects] = useState(user.state.subjects || []);
   const [history, setHistory] = useState(user.state.history || []);
   const { age = "", course = "" } = user.state;
@@ -204,6 +215,8 @@ function Dashboard({ user: initial }: { user: User }) {
     [hidden, setHidden] = useState<string[]>(user.state.hidden || []);
   const modal = useRef<HTMLDialogElement>(null);
   const { warning, logout } = useSave(user, {
+    chatModel,
+    voiceModel,
     items,
     hidden,
     history,
@@ -358,7 +371,105 @@ function Dashboard({ user: initial }: { user: User }) {
           <UserRound />
           <span>Mi cuenta</span>
         </button>
+        <button
+          className="settings-link"
+          title="Ajustes"
+          aria-label="Ajustes"
+          aria-current={tab === "settings" ? "page" : undefined}
+          onClick={() => setTab("settings")}
+        >
+          <Settings />
+          <span>Ajustes</span>
+        </button>
       </nav>
+      {tab === "settings" && (
+        <main className="library preferences">
+          <div className="account-wrap">
+            <header>
+              <h1>Ajustes</h1>
+              <small>Guardado automático en tu cuenta</small>
+            </header>
+            <div className="account-grid">
+              <section>
+                <h2>
+                  <LayoutGrid />
+                  Widgets de Inicio
+                </h2>
+                <p>Elige qué quieres ver en tu escritorio.</p>
+                <div className="switches">
+                  {Object.entries(widgets).map(([id, name]) => (
+                    <label key={id}>
+                      <input
+                        type="checkbox"
+                        checked={!hidden.includes(id)}
+                        onChange={() =>
+                          setHidden(
+                            hidden.includes(id)
+                              ? hidden.filter((x) => x !== id)
+                              : [...hidden, id],
+                          )
+                        }
+                      />
+                      {name}
+                    </label>
+                  ))}
+                </div>
+              </section>
+              <section>
+                <h2>
+                  <Sparkles />
+                  Studia
+                </h2>
+                <label>
+                  Modelo de IA
+                  <select
+                    value={chatModel}
+                    onChange={(e) => setChatModel(e.target.value)}
+                  >
+                    {chatModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p>{chatModels.find((m) => m.id === chatModel)?.detail}</p>
+                <label>
+                  <span>
+                    <Mic />
+                    Modelo de dictado
+                  </span>
+                  <select
+                    value={voiceModel}
+                    onChange={(e) => setVoiceModel(e.target.value)}
+                  >
+                    {voices.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p>{voices.find((m) => m.id === voiceModel)?.detail}</p>
+                <div className="switches">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={proactive}
+                      onChange={(e) => setProactive(e.target.checked)}
+                    />
+                    Mensajes proactivos
+                  </label>
+                </div>
+                <p>
+                  Avisos de exámenes, entregas y conflictos de horario mientras
+                  usas StudyPilot.
+                </p>
+              </section>
+            </div>
+          </div>
+        </main>
+      )}
       {warning && (
         <div className="warning" role="alert">
           {warning}
@@ -407,17 +518,6 @@ function Dashboard({ user: initial }: { user: User }) {
           <button className="primary" onClick={() => edit()}>
             <Plus />
             Nuevo evento
-          </button>
-          <button
-            title="Editar widgets"
-            aria-label="Editar widgets"
-            aria-haspopup="dialog"
-            onClick={() => {
-              setDraft(undefined);
-              modal.current?.showModal();
-            }}
-          >
-            <Settings2 />
           </button>
         </header>
 
@@ -630,7 +730,7 @@ function Dashboard({ user: initial }: { user: User }) {
         items={items}
         update={setItems}
         open={chat}
-        widget={widget}
+        widget={tab === "home" && !hidden.includes("studia") ? widget : null}
         proactive={proactive}
       />
       <dialog ref={modal}>
@@ -879,38 +979,7 @@ function Dashboard({ user: initial }: { user: User }) {
               </button>
             )}
           </form>
-        ) : (
-          <>
-            <h2>Widgets</h2>
-            {Object.entries(widgets).map(([id, name]) => (
-              <label key={id}>
-                <input
-                  type="checkbox"
-                  checked={!hidden.includes(id)}
-                  onChange={() =>
-                    setHidden(
-                      hidden.includes(id)
-                        ? hidden.filter((x) => x !== id)
-                        : [...hidden, id],
-                    )
-                  }
-                />
-                {name}
-              </label>
-            ))}
-            <label>
-              <input
-                type="checkbox"
-                checked={proactive}
-                onChange={(event) => {
-                  const enabled = event.target.checked;
-                  setProactive(enabled);
-                }}
-              />
-              Mensajes proactivos de Studia
-            </label>
-          </>
-        )}
+        ) : null}
       </dialog>
     </>
   );
