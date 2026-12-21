@@ -1,0 +1,547 @@
+"use client";
+import { useEffect, useState, useRef } from "react";
+import {
+  Send,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Clock,
+  House,
+  CalendarDays,
+  ListChecks,
+  Timer,
+  Settings2,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Sun,
+  Play,
+  Pause,
+  RotateCcw,
+  X,
+  Check,
+  Sparkles,
+  NotebookPen,
+} from "lucide-react";
+import { categories, Entry, shift, key, samples } from "./planner";
+
+const isTask = (entry: Entry) => entry.kind !== 4;
+
+function Focus() {
+  const [seconds, setSeconds] = useState(1500),
+    [end, setEnd] = useState(0);
+  useEffect(() => {
+    if (!end) return;
+    const id = setInterval(() => {
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      setSeconds(left);
+      if (!left) setEnd(0);
+    }, 250);
+    return () => clearInterval(id);
+  }, [end]);
+  return (
+    <section id="timer">
+      <h2>
+        <Timer /> Pomodoro
+      </h2>
+      <strong>
+        {String(Math.floor(seconds / 60)).padStart(2, "0")}:
+        {String(seconds % 60).padStart(2, "0")}
+      </strong>
+      <div className="row">
+        <button
+          className="primary"
+          onClick={() =>
+            setEnd(end ? 0 : Date.now() + (seconds || 1500) * 1000)
+          }
+        >
+          {end ? <Pause /> : <Play />}
+          {end ? "Pausar" : seconds === 1500 ? "Empezar" : "Reanudar"}
+        </button>
+        <button
+          aria-label="Reiniciar"
+          onClick={() => {
+            setSeconds(1500);
+            setEnd(0);
+          }}
+        >
+          <RotateCcw />
+        </button>
+      </div>
+    </section>
+  );
+}
+export default function Page() {
+  const [collapsed, setCollapsed] = useState(false);
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem("compact-menu") === "true");
+    } catch {}
+    const id = setInterval(() => setToday(new Date()), 10000);
+    return () => clearInterval(id);
+  }, []);
+  const toggleLabel = collapsed ? "Ampliar menú" : "Reducir menú";
+  const [date, setDate] = useState<Date>(),
+    [items, setItems] = useState<Entry[]>([]),
+    [weekly, setWeekly] = useState(false),
+    [draft, setDraft] = useState<Entry>(),
+    [hidden, setHidden] = useState<string[]>([]),
+    [error, setError] = useState(false);
+  const modal = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const now = new Date();
+    try {
+      const data = JSON.parse(localStorage.getItem("planner-v1") || "null");
+      setItems(data?.items ?? samples(now));
+      setHidden(data?.hidden ?? []);
+    } catch {
+      setError(true);
+    }
+    setDate(now);
+  }, []);
+  useEffect(() => {
+    if (date && !error)
+      try {
+        localStorage.setItem("planner-v1", JSON.stringify({ items, hidden }));
+      } catch {
+        setError(true);
+      }
+  }, [date, items, hidden, error]);
+  if (!date) return <main>StudyPilot…</main>;
+  const selected = key(date),
+    isToday = selected === key(today);
+  const first = weekly
+    ? date
+    : new Date(date.getFullYear(), date.getMonth(), 1);
+  const start = shift(first, -((first.getDay() + 6) % 7));
+  const count = weekly
+    ? 7
+    : Math.ceil(
+        (new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate() +
+          ((first.getDay() + 6) % 7)) /
+          7,
+      ) * 7;
+  const ordered = [...items].sort((a, b) =>
+    (a.date + a.time).localeCompare(b.date + b.time),
+  );
+  const day = ordered.filter((e) => e.date === selected);
+  const tasks = day.filter(isTask);
+  const remaining = items.filter(
+    (e) => isTask(e) && e.date === key(today) && !e.done,
+  ).length;
+  const pending = ordered.filter(
+    (e) => !e.done && e.date >= key(today) && e.kind < 3,
+  );
+  function edit(e?: Entry) {
+    setDraft(
+      e ?? {
+        id: "",
+        title: "",
+        date: selected,
+        time: "16:00",
+        kind: 2,
+        notes: "",
+        done: false,
+      },
+    );
+    modal.current?.showModal();
+  }
+  function move(n: number) {
+    setDate(
+      weekly
+        ? shift(first, n * 7)
+        : new Date(first.getFullYear(), first.getMonth() + n, 1),
+    );
+  }
+  function jump(id: string) {
+    setHidden(hidden.filter((x) => x !== id));
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+  }
+  const widgets = {
+    plan: "Plan del día",
+    timer: "Pomodoro",
+    deadlines: "Próximas entregas",
+  };
+  return (
+    <>
+      <nav className={collapsed ? "compact" : ""}>
+        <button
+          className="toggle"
+          aria-expanded={!collapsed}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={() => {
+            setCollapsed(!collapsed);
+            try {
+              localStorage.setItem("compact-menu", String(!collapsed));
+            } catch {}
+          }}
+        >
+          {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+        </button>
+        <b>
+          <Send /> <span>StudyPilot</span>
+        </b>
+        <button
+          title="Inicio"
+          aria-label="Inicio"
+          onClick={() => {
+            setDate(new Date());
+            window.scrollTo(0, 0);
+          }}
+        >
+          <House />
+          <span>Inicio</span>
+        </button>
+        <button
+          title="Calendario"
+          aria-label="Calendario"
+          onClick={() => jump("calendar")}
+        >
+          <CalendarDays />
+          <span>Calendario</span>
+        </button>
+        <button
+          title="Mi plan"
+          aria-label="Mi plan"
+          onClick={() => jump("plan")}
+        >
+          <ListChecks />
+          <span>Mi plan</span>
+        </button>
+        <button
+          title="Pomodoro"
+          aria-label="Pomodoro"
+          onClick={() => jump("timer")}
+        >
+          <Timer />
+          <span>Pomodoro</span>
+        </button>
+        <button
+          title="Widgets"
+          aria-label="Widgets"
+          onClick={() => {
+            setDraft(undefined);
+            modal.current?.showModal();
+          }}
+        >
+          <Settings2 />
+          <span>Widgets</span>
+        </button>
+      </nav>
+      <main>
+        <header>
+          <div>
+            <h1>
+              {today.getHours() < 13
+                ? "Buenos días"
+                : today.getHours() < 20
+                  ? "Buenas tardes"
+                  : "Buenas noches"}
+              , Martín <Sun />
+            </h1>
+            <p>
+              <Sparkles /> Studia ·{" "}
+              {remaining === 0
+                ? "¡Tareas al día!"
+                : remaining === 1
+                  ? "Te queda una tarea para hoy."
+                  : `Vamos paso a paso. Te quedan ${remaining} tareas para hoy.`}
+            </p>
+          </div>
+          <time>
+            <Clock />
+            {today.toLocaleTimeString("es-ES", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </time>
+          <button className="primary" onClick={() => edit()}>
+            <Plus />
+            Nuevo evento
+          </button>
+        </header>
+        {error && <p>No se pueden guardar los cambios en este navegador.</p>}
+        <article>
+          <section id="calendar">
+            <div className="row toolbar">
+              <h2>
+                {date.toLocaleDateString("es", {
+                  month: "long",
+                  year: "numeric",
+                })}
+              </h2>
+              <button aria-label="Anterior" onClick={() => move(-1)}>
+                <ChevronLeft />
+              </button>
+              <button onClick={() => setDate(new Date())}>Hoy</button>
+              <button aria-label="Siguiente" onClick={() => move(1)}>
+                <ChevronRight />
+              </button>
+              <select
+                aria-label="Vista"
+                value={Number(weekly)}
+                onChange={(e) => setWeekly(!!Number(e.target.value))}
+              >
+                <option value="0">Mes</option>
+                <option value="1">Semana</option>
+              </select>
+            </div>
+            <div
+              style={{
+                gridTemplateRows:
+                  "auto repeat(" + count / 7 + ", minmax(0,1fr))",
+              }}
+              key={String(weekly) + key(start)}
+              className={weekly ? "grid weekly" : "grid"}
+            >
+              {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
+                <small key={d}>{d}</small>
+              ))}
+              {Array.from({ length: count }, (_, i) => {
+                const d = shift(start, i),
+                  k = key(d),
+                  events = ordered.filter((e) => e.date === k);
+                return (
+                  <div
+                    key={k}
+                    className={
+                      selected === k
+                        ? "selected"
+                        : !weekly && d.getMonth() !== date.getMonth()
+                          ? "outside"
+                          : ""
+                    }
+                    onClick={() => setDate(d)}
+                  >
+                    <button
+                      className={k === key(today) ? "today" : "number"}
+                      aria-label={d.toLocaleDateString("es")}
+                    >
+                      {d.getDate()}
+                    </button>
+                    {events.slice(0, weekly ? undefined : 2).map((e) => (
+                      <button
+                        key={e.id}
+                        className={"event c" + e.kind}
+                        title={categories[e.kind] + " · " + e.title}
+                        onClick={() => edit(e)}
+                      >
+                        {weekly && (
+                          <>
+                            {e.time}
+                            <br />
+                          </>
+                        )}
+                        {e.title}
+                      </button>
+                    ))}
+                    {!weekly && events.length > 2 && (
+                      <button className="more" onClick={() => jump("plan")}>
+                        +{events.length - 2} más
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <footer>
+              {categories.map((c, i) => (
+                <span key={c} className={"c" + i}>
+                  {c}
+                </span>
+              ))}
+            </footer>
+          </section>
+          <aside>
+            <section id="plan" hidden={hidden.includes("plan")}>
+              <h2>
+                <NotebookPen />
+                {isToday
+                  ? "Plan de hoy"
+                  : date.toLocaleDateString("es", {
+                      day: "numeric",
+                      month: "long",
+                    })}
+                <button aria-label="Añadir" onClick={() => edit()}>
+                  <Plus />
+                </button>
+              </h2>
+              {day.length ? (
+                <>
+                  {tasks.length > 0 && (
+                    <progress
+                      aria-label="Progreso de tareas"
+                      value={tasks.filter((e) => e.done).length}
+                      max={tasks.length}
+                    />
+                  )}
+                  {day.map((e) => (
+                    <div className={"task c" + e.kind} key={e.id}>
+                      {isTask(e) ? (
+                        <button
+                          aria-label={"Completar " + e.title}
+                          aria-pressed={e.done}
+                          onClick={() =>
+                            setItems(
+                              items.map((x) =>
+                                x === e ? { ...x, done: !x.done } : x,
+                              ),
+                            )
+                          }
+                        >
+                          {e.done && <Check />}
+                        </button>
+                      ) : (
+                        <span className="fixed-dot" aria-hidden="true" />
+                      )}
+                      <button
+                        className={
+                          "task-name" + (isTask(e) && e.done ? " done" : "")
+                        }
+                        onClick={() => edit(e)}
+                      >
+                        <span className="kind">{categories[e.kind]}</span>
+                        <span>{e.title}</span>
+                      </button>
+                      <small>{e.time}</small>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <p>Sin actividades para este día.</p>
+              )}
+            </section>
+            <div hidden={hidden.includes("timer")}>
+              <Focus />
+            </div>
+            <section id="deadlines" hidden={hidden.includes("deadlines")}>
+              <h2>Próximas entregas</h2>
+              {pending.slice(0, 4).map((e) => (
+                <button key={e.id} className="deadline" onClick={() => edit(e)}>
+                  <span className={"c" + e.kind}>
+                    {categories[e.kind]} · {e.title}
+                  </span>
+                  {e.date.slice(5).split("-").reverse().join("/")}
+                </button>
+              ))}
+              {!pending.length && "Todo al día"}
+            </section>
+          </aside>
+        </article>
+      </main>
+      <dialog ref={modal}>
+        <button
+          style={{ float: "right" }}
+          aria-label="Cerrar"
+          onClick={() => modal.current?.close()}
+        >
+          <X />
+        </button>
+        {draft ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!draft.title.trim()) return;
+              setItems([
+                ...items.filter((x) => x.id !== draft.id),
+                {
+                  ...draft,
+                  done: isTask(draft) && draft.done,
+                  id: draft.id || String(Date.now()),
+                },
+              ]);
+              setDate(new Date(draft.date + "T12:00"));
+              modal.current?.close();
+            }}
+          >
+            <h2>{draft.id ? "Editar evento" : "Nuevo evento"}</h2>
+            <label>
+              Título
+              <input
+                required
+                pattern=".*\S.*"
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+              />
+            </label>
+            <label>
+              Tipo
+              <select
+                value={draft.kind}
+                onChange={(e) =>
+                  setDraft({ ...draft, kind: Number(e.target.value) })
+                }
+              >
+                {categories.map((c, i) => (
+                  <option key={c} value={i}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Fecha
+              <input
+                type="date"
+                required
+                value={draft.date}
+                onChange={(e) => setDraft({ ...draft, date: e.target.value })}
+              />
+            </label>
+            <label>
+              Hora
+              <input
+                type="time"
+                required
+                value={draft.time}
+                onChange={(e) => setDraft({ ...draft, time: e.target.value })}
+              />
+            </label>
+            <label>
+              Detalles
+              <textarea
+                value={draft.notes}
+                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+              />
+            </label>
+            <button className="primary">Guardar</button>
+            {draft.id && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm("¿Eliminar este evento?")) {
+                    setItems(items.filter((x) => x.id !== draft.id));
+                    modal.current?.close();
+                  }
+                }}
+              >
+                Eliminar
+              </button>
+            )}
+          </form>
+        ) : (
+          <>
+            <h2>Widgets</h2>
+            {Object.entries(widgets).map(([id, name]) => (
+              <label key={id}>
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(id)}
+                  onChange={() =>
+                    setHidden(
+                      hidden.includes(id)
+                        ? hidden.filter((x) => x !== id)
+                        : [...hidden, id],
+                    )
+                  }
+                />
+                {name}
+              </label>
+            ))}
+          </>
+        )}
+      </dialog>
+    </>
+  );
+}

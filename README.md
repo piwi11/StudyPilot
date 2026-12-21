@@ -4,7 +4,13 @@
 
 StudyPilot is a planned visual study dashboard that brings schoolwork, calendars, daily plans, and an AI assistant into one workspace. It is designed to stay open on a desk while you study, helping you see what matters today and prepare for what comes next.
 
-> **Project status:** Planning and product definition. This repository does not contain an application yet. The features below describe the intended product, not currently available functionality.
+## Run the local prototype
+
+Use Node.js 24 and npm. Run `npm ci`, then `npm run dev` and open [StudyPilot](http://localhost:3000). Run `npm run build` to check the production build.
+
+The Spanish dashboard includes monthly and weekly calendars, event editing, daily checklists, upcoming deadlines, a 25-minute timer and widget visibility controls. Sample events appear on first use. Events and preferences stay in browser storage. Studia's greeting follows local rules. Accounts, synchronization and AI integration are still planned.
+
+The following sections describe the broader product vision.
 
 ## The idea
 
@@ -153,6 +159,6 @@ Before implementation, the project needs to define data minimization, account ac
 
 ## Technical decisions still open
 
-No framework, database, authentication provider, hosting platform, OpenAI model, or voice-processing approach has been selected. Setup and development commands will be documented once an implementation exists.
+The prototype uses Next.js, TypeScript and CSS. Database, authentication, hosting, OpenAI model and voice processing decisions remain open.
 
 Other open decisions include the final visual system, grading models across education stages, exact calendar views, Studia's supported actions, and data handling policies.
