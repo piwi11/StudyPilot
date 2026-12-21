@@ -6,32 +6,44 @@ export type Resource = {
   title: string;
   description: string;
   body: string;
-  file?: File;
+  file?: Pick<File, "name" | "type" | "size">;
+  url?: string;
 };
-export function library(change?: Resource | string) {
-  return new Promise<Resource[]>((resolve, reject) => {
-    const request = indexedDB.open("studypilot-context", 1);
-    request.onupgradeneeded = () =>
-      request.result.createObjectStore("resources", { keyPath: "id" });
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const db = request.result;
-      const tx = db.transaction("resources", change ? "readwrite" : "readonly");
-      const store = tx.objectStore("resources");
-      if (typeof change === "string") store.delete(change);
-      else if (change) store.put(change);
-      const all = store.getAll();
-      tx.oncomplete = () => resolve(all.result);
-      tx.onabort = () => reject(tx.error);
-      db.close();
-    };
-  });
+export async function library(
+  account: string,
+  change?: Resource | string,
+): Promise<Resource[]> {
+  const form = new FormData();
+  if (typeof change === "string") {
+    form.set("id", change);
+    form.set("remove", "true");
+  } else if (change) {
+    form.set("id", change.id);
+    form.set("meta", JSON.stringify(change));
+    if (change.file instanceof File) form.set("file", change.file);
+  }
+  const endpoint = "/api/materials?account=" + account;
+  const r = await fetch(
+    endpoint,
+    change
+      ? { method: "POST", headers: { "x-account": account }, body: form }
+      : { cache: "no-store" },
+  );
+  if (!r.ok) throw Error();
+  return (await r.json()).map((item: Resource) => ({
+    ...item,
+    url: endpoint + "&id=" + item.id,
+  }));
 }
 export function ResourceLink({ item }: { item: Resource }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
+    if (item.file) {
+      setUrl(item.url || "");
+      return;
+    }
     const link = URL.createObjectURL(
-      item.file || new Blob([item.body], { type: "text/plain;charset=utf-8" }),
+      new Blob([item.body], { type: "text/plain;charset=utf-8" }),
     );
     setUrl(link);
     return () => URL.revokeObjectURL(link);
@@ -43,9 +55,11 @@ export function ResourceLink({ item }: { item: Resource }) {
   );
 }
 export function Context({
+  account,
   resources,
   onChange,
 }: {
+  account: string;
   resources: Resource[];
   onChange: (items: Resource[], removed?: string) => void;
 }) {
@@ -76,13 +90,14 @@ export function Context({
     setSaving(true);
     try {
       const items = await library(
+        account,
         remove ? draft.id : { ...draft, id: draft.id || crypto.randomUUID() },
       );
       onChange(items, remove ? draft.id : undefined);
       modal.current?.close();
     } catch {
       setError(
-        "No se pudo guardar el cambio. Comprueba el espacio del navegador.",
+        "No se pudo guardar el cambio. Comprueba el espacio del servidor.",
       );
     } finally {
       setSaving(false);
@@ -104,7 +119,7 @@ export function Context({
         </button>
       </header>
       <p>
-        Se guarda en este navegador. Al hablar con Studia se comparten títulos y
+        Se guarda en tu cuenta. Al hablar con Studia se comparten títulos y
         descripciones con OpenAI. Studia puede consultar el contenido relevante
         para responderte.
       </p>
@@ -183,7 +198,7 @@ export function Context({
               />
             </label>
             <label>
-              Archivo · PDF, JPG, PNG, WebP o TXT · hasta 10 MB
+              Archivo · PDF, JPG, PNG, WebP o TXT
               <input
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png,.webp,.txt"
@@ -199,10 +214,9 @@ export function Context({
                       "image/webp",
                       "text/plain",
                     ].includes(file.type) ||
-                    file.size > 10000000 ||
                     !file.size
                   ) {
-                    setError("Elige un archivo válido de hasta 10 MB.");
+                    setError("Elige un archivo válido.");
                     return;
                   }
                   setError("");

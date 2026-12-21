@@ -175,6 +175,9 @@ h2 button,
   color: white;
   border-radius: 50%;
 }
+.c5 {
+  --ink: #b8dffa;
+}
 .c0 {
   --ink: #ffbabe;
 }
@@ -898,4 +901,208 @@ main[hidden] {
 }
 .library dialog button {
   overflow-wrap: anywhere;
+}
+.access {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.access section {
+  width: min(380px, 100%);
+  padding: 30px;
+}
+.access b {
+  font-size: 38px;
+  margin: 0 0 22px;
+}
+.access button {
+  justify-content: center;
+  width: 100%;
+  margin-top: 10px;
+}
+.warning {
+  position: fixed;
+  bottom: 10px;
+  left: 10%;
+  width: 80%;
+  background: #ffe5da;
+  padding: 15px;
+  z-index: 20;
+}
+@media (min-width: 1181px) {
+  nav:not(.compact) button {
+    white-space: nowrap;
+  }
+}
+
+.account-wrap {
+  width: min(100%, 1080px);
+  margin: 0 auto 36px;
+}
+.profile header {
+  margin-bottom: 18px;
+}
+.profile h2 {
+  font-size: 20px;
+  text-transform: none;
+}
+.profile .identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: #e4eedf;
+  padding: 17px 24px;
+  margin-bottom: 20px;
+}
+.identity h2 {
+  font: 700 32px Caveat;
+}
+.identity p {
+  margin: 0;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 62px;
+  height: 62px;
+  background: #fffdf6;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px #344f4317;
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 23px;
+  color: #344f43;
+  transform: rotate(-5deg);
+}
+.account-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 20px;
+  align-items: start;
+}
+.account-grid section {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 28px);
+}
+.profile fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.profile label {
+  font-size: 14px;
+  font-weight: 800;
+  margin: 15px 0;
+}
+.profile label small {
+  float: right;
+  color: #746e62;
+}
+.profile input,
+.profile textarea {
+  background: #fcfaf4;
+  font:
+    600 15px Nunito,
+    sans-serif;
+  margin-top: 5px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.profile :is(input, textarea):focus {
+  outline: 2px solid #78987e;
+}
+.profile button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.study-fields {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+  gap: 12px;
+}
+.study-fields label {
+  margin: 0;
+  min-width: 0;
+}
+.subjects-head,
+.subject-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.subjects-head {
+  justify-content: space-between;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.subjects-head button {
+  background: #eee8fa;
+  color: #504263;
+  font-weight: 800;
+}
+.subject-line {
+  padding: 13px 0;
+  border-top: 1px dashed #ded9ce;
+  font-weight: 800;
+}
+.subject-line span {
+  width: 62px;
+  flex: none;
+  text-align: center;
+  padding: 6px 3px;
+  border-radius: 9px;
+  font-size: 13px;
+  background: var(--ink);
+}
+.subject-line div {
+  flex: 1;
+  min-width: 0;
+}
+.subject-line small {
+  display: block;
+  color: #716b60;
+  font-weight: 600;
+  margin-top: 3px;
+}
+.subject-line button {
+  color: #665f56;
+  padding: 6px;
+}
+.subject-line svg {
+  width: 16px;
+  height: 16px;
+}
+.account-delete {
+  margin-top: 24px;
+  color: #815348;
+  font-size: 14px;
+}
+.account-delete summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.account-delete button {
+  color: #a12f39;
+}
+@media (max-width: 980px) {
+  .account-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .profile .identity {
+    padding: 12px;
+  }
+  .subject-line {
+    gap: 4px;
+  }
+  .subject-line span {
+    width: 48px;
+  }
+  .profile header button {
+    font-size: 13px;
+  }
 }

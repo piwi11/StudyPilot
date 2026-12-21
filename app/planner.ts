@@ -4,8 +4,13 @@ export const categories = [
   "Deberes",
   "Estudio",
   "Extraescolar",
+  "Tiempo libre",
 ];
 export type Entry = {
+  endDate?: string;
+  endTime?: string;
+  allDay?: boolean;
+  subjectId?: string;
   resourceIds?: string[];
   id: string;
   title: string;
@@ -15,6 +20,57 @@ export type Entry = {
   notes: string;
   done: boolean;
 };
+export function occurs(e: Entry, date: string) {
+  return (
+    e.date === date ||
+    (e.kind === 5 && e.date < date && (e.endDate || e.date) >= date)
+  );
+}
+export function protectedAt(e: Entry, date: string, time: string) {
+  return (
+    e.kind === 5 &&
+    occurs(e, date) &&
+    (e.allDay || (time >= e.time && time < (e.endTime || "")))
+  );
+}
+export function scheduleLabel(e: Entry) {
+  return e.kind !== 5
+    ? e.time
+    : e.allDay
+      ? "Todo el día"
+      : e.time + "–" + e.endTime;
+}
+export function reviewSchedule(before: Entry[], after: Entry[]) {
+  const conflicts = new Set<string>();
+  for (const entry of after) {
+    if (entry.kind === 5) continue;
+    for (const block of after) {
+      if (!protectedAt(block, entry.date, entry.time)) continue;
+      if (
+        before.some(
+          (old) =>
+            old.id === entry.id &&
+            old.date === entry.date &&
+            old.time === entry.time,
+        ) &&
+        before.some(
+          (old) =>
+            old.id === block.id && protectedAt(old, entry.date, entry.time),
+        )
+      )
+        continue;
+      conflicts.add(entry.date + " · " + entry.time + " · " + entry.title);
+    }
+  }
+  return (
+    !conflicts.size ||
+    confirm(
+      "Estos eventos coinciden con tiempo libre reservado:\n" +
+        [...conflicts].join("\n") +
+        "\n¿Guardar igualmente?",
+    )
+  );
+}
 export function shift(date: Date, n: number) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n, 12);
 }

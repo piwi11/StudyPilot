@@ -8,19 +8,27 @@ StudyPilot is a planned visual study dashboard that brings schoolwork, calendars
 
 Use Node.js 24 and npm. Run `npm ci`, then `npm run dev` and open [StudyPilot](http://localhost:3000). Run `npm run build` to check the production build.
 
-The Spanish dashboard includes monthly and weekly calendars, event editing, daily checklists, upcoming deadlines, a configurable Pomodoro timer (1–180 minutes) and widget visibility controls. Sample events appear on first use. Events, chat history and preferences stay in browser storage. Studia's greeting follows local rules. Accounts and synchronization are still planned.
+The Spanish dashboard includes monthly and weekly calendars, event editing, daily checklists, upcoming deadlines, a configurable Pomodoro timer (1–180 minutes) and widget visibility controls. Create an account with a username, email and password, then sign in with either identifier. Use Mi cuenta for your school year, age, subjects, short names and teaching languages. Email verification, recovery and outbound mail are not implemented.
+
+The local Node.js server stores accounts, events, preferences, chat history and materials in SQLite under the ignored .studypilot/data directory. Passwords use salted scrypt. Sessions expire after seven days. Use one editing tab per account. Conflicting writes are rejected. Accounts start empty. Legacy browser data is left untouched and is not automatically assigned to any account.
+
+Choose Tiempo libre in the event form to protect an inclusive date range or a daily time window with an exclusive end. The app checks event start times and asks before saving conflicts. No reason is collected.
+
+### Profile management
+
+Mi cuenta lets you change both sign-in identifiers and write a private bio of up to 240 characters. The bio stays out of Studia requests. Changing your username or email preserves your account ID, events, materials and chat history. Confirmed profile deletion removes the account and its materials and revokes all sessions.
 
 ### Context library
 
-Use Contexto to save notes and files with a title and short description. The browser stores materials in IndexedDB for the current origin. Clearing site data removes them. Event forms can link multiple materials. Deleting a material removes its calendar links.
+Use Contexto to save notes and files with a title and short description. Storage is scoped to the signed-in account. There is no aggregate application quota. Available disk space, memory and SQLite limits apply. Uploads are buffered in memory. Event forms can link multiple materials. Deleting a material removes its calendar links.
 
-Supported uploads include PDF, JPEG, PNG, WebP and plain text up to 10 MB per file. Each Studia message includes the library index (IDs, titles, descriptions and filenames). When Studia needs a material, the browser sends its contents to OpenAI in a follow-up request. Large materials may need separate requests. Plain text file analysis is limited to 150 KB. Removing a material does not erase previous chat replies.
+Supported uploads include PDF, JPEG, PNG, WebP and plain text. Each Studia message includes the library index (IDs, titles, descriptions and filenames). When Studia needs a material, the browser sends its contents to OpenAI in a follow-up request. Studia can analyze up to approximately 10 MB of combined materials per request. Plain text file analysis is limited to 150 KB. Removing a material does not erase previous chat replies.
 
 ### Studia on localhost
 
-Set `OPENAI_API_KEY` in the ignored root `.env` file and restart the server. Keep this prototype on loopback. The API route has no user authentication or usage limits.
+Set `OPENAI_API_KEY` in the ignored root `.env` file and restart the server. Keep this prototype on loopback. Studia requires an authenticated session and shares the server API key across local accounts. Requests include academic profile data and subjects.
 
-The home widget and Studia tab share a single conversation. Both support text, voice, and undo. The widget shows the latest reply. Home suggestions rotate locally every 15 minutes and on entering Home. Optional proactive messages are off by default. Enable them in the widget controls for occasional in-app reminders while the page is visible between 08:00 and 21:00 local time. These reminders use local rules and make no API calls.
+The home widget and Studia tab share a single conversation. Both support text, voice, and undo. The widget shows the latest reply. Home suggestions rotate locally every 15 minutes and on entering Home. Optional proactive messages are off by default. Enable them in the widget controls for occasional in-app reminders while the page is visible between 08:00 and 21:00 local time. Local rules evaluate conflicts, deadlines, exams without revision, upcoming activities and exams following breaks. They schedule the next relevant check, suppress repeats and respect protected time. No background worker runs when the app is closed.
 
 Stop recording within one minute and choose whether to send or discard the clip. Sent audio goes to OpenAI for transcription. The text, local date and time, calendar and up to six recent exchanges go to OpenAI for a response. A request can create, edit or delete multiple events together. Undo restores the whole batch until another calendar change, chat reset or page reload. The trash button clears local chat history after confirmation and preserves calendar events.
 
@@ -173,6 +181,6 @@ Before implementation, the project needs to define data minimization, account ac
 
 ## Technical decisions still open
 
-The prototype uses Next.js, TypeScript and CSS, with GPT-4.1 mini for chat and GPT-4o mini Transcribe for audio. Database, authentication and hosting decisions remain open.
+The prototype uses Next.js, TypeScript and CSS, with GPT-4.1 mini for chat and GPT-4o mini Transcribe for audio. The local prototype uses SQLite and cookie sessions. Production hosting remains open.
 
 Other open decisions include the final visual system, grading models across education stages, exact calendar views, Studia's supported actions, and data handling policies.

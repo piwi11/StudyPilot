@@ -2,11 +2,18 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Mic, Send, Square, Sparkles, Trash2, X } from "lucide-react";
-import { key, type Entry } from "./planner";
+import { reviewSchedule, key, type Entry } from "./planner";
 import { applyAction } from "./actions";
 import type { Resource } from "./Context";
-type Turn = { message: string; reply: string };
+import type { Subject, User, Turn } from "./Account";
+import { evaluate } from "./signals";
 export default function Studia({
+  user,
+  subjects,
+  history,
+  setHistory,
+  course,
+  age,
   resources,
   items,
   update,
@@ -14,6 +21,12 @@ export default function Studia({
   widget,
   proactive,
 }: {
+  user: User;
+  subjects: Subject[];
+  history: Turn[];
+  setHistory: React.Dispatch<React.SetStateAction<Turn[]>>;
+  course: string;
+  age: string;
   resources: Resource[];
   items: Entry[];
   update: (entries: Entry[]) => void;
@@ -21,7 +34,6 @@ export default function Studia({
   widget: HTMLElement | null;
   proactive: boolean;
 }) {
-  const [history, setHistory] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,9 +47,6 @@ export default function Studia({
     current.current = items;
   }, [items]);
   useEffect(() => {
-    try {
-      setHistory(JSON.parse(localStorage.getItem("studia-chat") || "[]"));
-    } catch {}
     return () => {
       const r = recorder.current;
       if (r) {
@@ -50,65 +59,80 @@ export default function Studia({
     if (open) bottom.current?.scrollIntoView({ block: "nearest" });
   }, [history, open, busy]);
   function save(turn: Turn) {
-    const next = [...history, turn];
-    setHistory(next);
-    try {
-      localStorage.setItem("studia-chat", JSON.stringify(next));
-    } catch {
-      setError("No se pudo guardar la conversación en este navegador.");
-    }
+    setHistory((old) => [...old, turn]);
   }
-  const lastCheck = useRef(Date.now());
   useEffect(() => {
-    if (!proactive) {
-      lastCheck.current = Date.now();
-      return;
-    }
-    const id = setInterval(() => {
+    if (!proactive || busy || recording || clip || text) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function check() {
+      clearTimeout(timer);
+      if (document.hidden) return;
       const now = new Date();
-      if (
-        document.hidden ||
-        busy ||
-        recording ||
-        clip ||
-        text ||
-        now.getHours() < 8 ||
-        now.getHours() >= 21 ||
-        now.getTime() - lastCheck.current < 90 * 60000
-      )
+      const morning = new Date(now);
+      morning.setHours(8, 0, 0, 0);
+      if (now.getHours() >= 21) morning.setDate(morning.getDate() + 1);
+      const quiet = morning.getTime() - now.getTime();
+      const last =
+        history
+          .slice()
+          .reverse()
+          .find((t) => t.sentAt)?.sentAt || 0;
+      const pause = Math.max(quiet, last + 3600000 - now.getTime());
+      if (pause > 0) {
+        timer = setTimeout(check, pause);
         return;
-      const time = now.toTimeString().slice(0, 5);
-      const next = items
-        .filter((e) => e.date === key(now) && !e.done && e.time > time)
-        .sort((a, b) => a.time.localeCompare(b.time))[0];
-      const reply = next
-        ? "Martín, a las " +
-          next.time +
-          " tienes " +
-          next.title +
-          ". ¿Necesitas preparar algo?"
-        : "Martín, ¿te apetece revisar el plan de mañana?";
-      lastCheck.current = now.getTime();
-      if (!history.some((t) => t.reply === reply)) save({ message: "", reply });
-    }, 60000);
-    return () => clearInterval(id);
-  }, [proactive, busy, recording, clip, text, items, history]);
+      }
+      const { next, wake } = evaluate(items, subjects, history, now);
+      if (next) {
+        setHistory((old) =>
+          old.some((t) => t.signal === next.signal)
+            ? old
+            : [
+                ...old,
+                {
+                  message: "",
+                  reply: user.username + ", " + next.reply,
+                  signal: next.signal,
+                  sentAt: Date.now(),
+                },
+              ],
+        );
+      } else if (isFinite(wake))
+        timer = setTimeout(check, Math.min(wake, 2147483647));
+    }
+    timer = setTimeout(check, 1200);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [
+    proactive,
+    busy,
+    recording,
+    clip,
+    text,
+    items,
+    subjects,
+    history,
+    user,
+    setHistory,
+  ]);
   function resetChat() {
     if (
       !confirm(
-        "¿Borrar la conversación y su historial en este navegador? Los eventos del calendario se conservarán.",
+        "¿Borrar la conversación y su historial en tu cuenta? Los eventos del calendario se conservarán.",
       )
     )
       return;
     try {
-      localStorage.removeItem("studia-chat");
       setHistory([]);
       setText("");
       setClip(undefined);
       setUndo(undefined);
       setError("");
     } catch {
-      setError("No se pudo borrar el historial del navegador.");
+      setError("No se pudo borrar el historial de tu cuenta.");
     }
   }
   async function send(audio?: Blob) {
@@ -124,6 +148,9 @@ export default function Studia({
           date: key(now),
           time: now.toTimeString().slice(0, 5),
           items: before,
+          subjects,
+          course,
+          age,
           library: resources.map(({ id, title, description, file }) => ({
             id,
             title,
@@ -140,7 +167,11 @@ export default function Studia({
           audio.type.includes("mp4") ? "voice.mp4" : "voice.webm",
         );
       else form.set("message", text);
-      const res = await fetch("/api/studia", { method: "POST", body: form });
+      const res = await fetch("/api/studia", {
+        headers: { "x-account": user.id },
+        method: "POST",
+        body: form,
+      });
       let data = await res.json();
       if (!res.ok) {
         setError(data.error);
@@ -167,8 +198,13 @@ export default function Studia({
           JSON.stringify(selected.map(({ id, body }) => ({ id, body }))),
         );
         for (const resource of selected)
-          if (resource.file) form.set(resource.id, resource.file);
+          if (resource.file && resource.url) {
+            const download = await fetch(resource.url);
+            if (!download.ok) throw Error();
+            form.set(resource.id, await download.blob(), resource.file.name);
+          }
         const response = await fetch("/api/studia", {
+          headers: { "x-account": user.id },
           method: "POST",
           body: form,
         });
@@ -183,7 +219,25 @@ export default function Studia({
           setError("El calendario ha cambiado. Repite la petición.");
           return;
         }
-        const after = data.actions.reduce(applyAction, before);
+        const after: Entry[] = data.actions.reduce(applyAction, before);
+        for (const event of after) {
+          if (before.includes(event) || event.subjectId) continue;
+          const subject = subjects.find((s) =>
+            [s.name, s.short].some(
+              (label) => label.toLowerCase() === event.title.toLowerCase(),
+            ),
+          );
+          if (subject) event.subjectId = subject.id;
+        }
+        if (!reviewSchedule(before, after)) {
+          save({
+            message: data.message,
+            reply:
+              "He conservado tu tiempo libre. No se ha aplicado ningún cambio.",
+          });
+          if (!audio) setText("");
+          return;
+        }
         update(after);
         setUndo({ before, after });
       }

@@ -6,6 +6,7 @@ import {
   PanelLeftOpen,
   Clock,
   House,
+  UserRound,
   Timer,
   Settings2,
   Plus,
@@ -20,13 +21,21 @@ import {
   Sparkles,
   NotebookPen,
 } from "lucide-react";
-import { categories, Entry, shift, key, samples } from "./planner";
+import {
+  occurs,
+  reviewSchedule,
+  scheduleLabel,
+  categories,
+  Entry,
+  shift,
+  key,
+} from "./planner";
 import Studia from "./Studia";
 import { Context, library, ResourceLink, type Resource } from "./Context";
 
-const isTask = (entry: Entry) => entry.kind !== 4;
+const isTask = (entry: Entry) => entry.kind < 4;
 
-function Focus() {
+function Focus({ account }: { account: string }) {
   const [minutes, setMinutes] = useState(25);
   const duration = minutes * 60;
   const editor = useRef<HTMLDialogElement>(null);
@@ -34,7 +43,7 @@ function Focus() {
     [end, setEnd] = useState(0);
   useEffect(() => {
     try {
-      const saved = Number(localStorage.getItem("focus-minutes"));
+      const saved = Number(localStorage.getItem(account + "-focus-minutes"));
       if (Number.isInteger(saved) && saved >= 1 && saved <= 180) {
         setMinutes(saved);
         setSeconds(saved * 60);
@@ -74,7 +83,7 @@ function Focus() {
             setSeconds(value * 60);
             setEnd(0);
             try {
-              localStorage.setItem("focus-minutes", String(value));
+              localStorage.setItem(account + "-focus-minutes", String(value));
             } catch {}
             editor.current?.close();
           }}
@@ -138,21 +147,26 @@ function Focus() {
     </section>
   );
 }
+import { Access, Profile, useSave, type User } from "./Account";
 export default function Page() {
+  return <Access>{(user) => <Dashboard user={user} />}</Access>;
+}
+function Dashboard({ user: initial }: { user: User }) {
+  const [user, setUser] = useState(initial);
+  const name = user.username;
+  const [subjects, setSubjects] = useState(user.state.subjects || []);
+  const [history, setHistory] = useState(user.state.history || []);
+  const { age = "", course = "" } = user.state;
   const [widget, setWidget] = useState<HTMLElement | null>(null);
-  const [proactive, setProactive] = useState(false);
+  const [proactive, setProactive] = useState(user.state.proactive ?? false);
   const [phrase, setPhrase] = useState(0);
-  useEffect(() => {
-    try {
-      setProactive(localStorage.getItem("studia-proactive") === "true");
-    } catch {}
-  }, []);
+
   const [tab, setTab] = useState("home");
   const chat = tab === "chat";
   const [resources, setResources] = useState<Resource[]>([]);
   const [libraryError, setLibraryError] = useState(false);
   useEffect(() => {
-    library()
+    library(user.id)
       .then(setResources)
       .catch(() => setLibraryError(true));
   }, []);
@@ -162,8 +176,9 @@ export default function Page() {
     function rotate() {
       try {
         const next =
-          (Number(localStorage.getItem("studia-phrase") || 0) + 1) % 4;
-        localStorage.setItem("studia-phrase", String(next));
+          (Number(localStorage.getItem(user.id + "-studia-phrase") || 0) + 1) %
+          4;
+        localStorage.setItem(user.id + "-studia-phrase", String(next));
         setPhrase(next);
       } catch {
         setPhrase((previous) => previous + 1);
@@ -176,38 +191,26 @@ export default function Page() {
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
     try {
-      setCollapsed(localStorage.getItem("compact-menu") === "true");
+      setCollapsed(localStorage.getItem(user.id + "-compact-menu") === "true");
     } catch {}
     const id = setInterval(() => setToday(new Date()), 10000);
     return () => clearInterval(id);
   }, []);
   const toggleLabel = collapsed ? "Ampliar menú" : "Reducir menú";
   const [date, setDate] = useState<Date>(),
-    [items, setItems] = useState<Entry[]>([]),
+    [items, setItems] = useState<Entry[]>(user.state.items || []),
     [weekly, setWeekly] = useState(false),
     [draft, setDraft] = useState<Entry>(),
-    [hidden, setHidden] = useState<string[]>([]),
-    [error, setError] = useState(false);
+    [hidden, setHidden] = useState<string[]>(user.state.hidden || []);
   const modal = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const now = new Date();
-    try {
-      const data = JSON.parse(localStorage.getItem("planner-v1") || "null");
-      setItems(data?.items ?? samples(now));
-      setHidden(data?.hidden ?? []);
-    } catch {
-      setError(true);
-    }
-    setDate(now);
-  }, []);
-  useEffect(() => {
-    if (date && !error)
-      try {
-        localStorage.setItem("planner-v1", JSON.stringify({ items, hidden }));
-      } catch {
-        setError(true);
-      }
-  }, [date, items, hidden, error]);
+  const { warning, logout } = useSave(user, {
+    items,
+    hidden,
+    history,
+    subjects,
+    proactive,
+  });
+  useEffect(() => setDate(new Date()), []);
   if (!date) return <main>StudyPilot…</main>;
   const selected = key(date),
     isToday = selected === key(today);
@@ -225,7 +228,7 @@ export default function Page() {
   const ordered = [...items].sort((a, b) =>
     (a.date + a.time).localeCompare(b.date + b.time),
   );
-  const day = ordered.filter((e) => e.date === selected);
+  const day = ordered.filter((e) => occurs(e, selected));
   const tasks = day.filter(isTask);
   const todayTasks = ordered.filter((e) => isTask(e) && e.date === key(today));
   const nextTask = todayTasks.find((e) => !e.done);
@@ -235,26 +238,28 @@ export default function Page() {
   const phrases = [
     nextTask
       ? "¿Empezamos con " + nextTask.title + "? Un bloque corto puede ayudarte."
-      : "Martín, hoy tienes las tareas al día.",
+      : "" + name + ", hoy tienes las tareas al día.",
     nextExam
       ? "Tu próximo examen es " +
         nextExam.title +
         ". ¿Reservamos un rato para repasar?"
-      : "Martín, deja un hueco para descansar entre sesiones.",
+      : "" + name + ", deja un hueco para descansar entre sesiones.",
     nextTask
       ? "En tu plan de hoy tienes " +
         nextTask.title +
         " a las " +
         nextTask.time +
         "."
-      : "¿Quieres preparar el plan de mañana, Martín?",
+      : "¿Quieres preparar el plan de mañana, " + name + "?",
     todayTasks.some((e) => e.done)
-      ? "¡Buen trabajo, Martín! Ya has completado " +
+      ? "¡Buen trabajo, " +
+        name +
+        "! Ya has completado " +
         todayTasks.filter((e) => e.done).length +
         " de " +
         todayTasks.length +
         " tareas."
-      : "Martín, ¿qué te gustaría aprender hoy?",
+      : "" + name + ", ¿qué te gustaría aprender hoy?",
   ];
   const pending = ordered.filter(
     (e) => !e.done && e.date >= key(today) && e.kind < 3,
@@ -301,7 +306,10 @@ export default function Page() {
           onClick={() => {
             setCollapsed(!collapsed);
             try {
-              localStorage.setItem("compact-menu", String(!collapsed));
+              localStorage.setItem(
+                user.id + "-compact-menu",
+                String(!collapsed),
+              );
             } catch {}
           }}
         >
@@ -341,7 +349,39 @@ export default function Page() {
           <NotebookPen />
           <span>Contexto</span>
         </button>
+        <button
+          title="Mi cuenta"
+          aria-label="Mi cuenta"
+          aria-current={tab === "account" ? "page" : undefined}
+          onClick={() => setTab("account")}
+        >
+          <UserRound />
+          <span>Mi cuenta</span>
+        </button>
       </nav>
+      {warning && (
+        <div className="warning" role="alert">
+          {warning}
+        </div>
+      )}
+      {tab === "account" && (
+        <Profile
+          user={user}
+          subjects={subjects}
+          change={(next) => {
+            setSubjects(next);
+            setItems((old) =>
+              old.map((e) =>
+                e.subjectId && !next.some((s) => s.id === e.subjectId)
+                  ? { ...e, subjectId: undefined }
+                  : e,
+              ),
+            );
+          }}
+          profile={setUser}
+          logout={logout}
+        />
+      )}
       <main hidden={tab !== "home"}>
         <header>
           <div>
@@ -351,7 +391,7 @@ export default function Page() {
                 : today.getHours() < 20
                   ? "Buenas tardes"
                   : "Buenas noches"}
-              , Martín <Sun />
+              , {name} <Sun />
             </h1>
             <p>
               <Sparkles /> Studia · {phrases[phrase % phrases.length]}
@@ -380,7 +420,7 @@ export default function Page() {
             <Settings2 />
           </button>
         </header>
-        {error && <p>No se pueden guardar los cambios en este navegador.</p>}
+
         <article>
           <section id="calendar">
             <div className="row toolbar">
@@ -420,7 +460,7 @@ export default function Page() {
               {Array.from({ length: count }, (_, i) => {
                 const d = shift(start, i),
                   k = key(d),
-                  events = ordered.filter((e) => e.date === k);
+                  events = ordered.filter((e) => occurs(e, k));
                 return (
                   <div
                     key={k}
@@ -448,7 +488,7 @@ export default function Page() {
                       >
                         {weekly && (
                           <>
-                            {e.time}
+                            {scheduleLabel(e)}
                             <br />
                           </>
                         )}
@@ -528,7 +568,7 @@ export default function Page() {
                         <span className="kind">{categories[e.kind]}</span>
                         <span>{e.title}</span>
                       </button>
-                      <small>{e.time}</small>
+                      <small>{scheduleLabel(e)}</small>
                     </div>
                   ))}
                 </>
@@ -537,7 +577,7 @@ export default function Page() {
               )}
             </section>
             <div hidden={hidden.includes("timer")}>
-              <Focus />
+              <Focus account={user.id} />
             </div>
             <section id="deadlines" hidden={hidden.includes("deadlines")}>
               <h2>Próximas entregas</h2>
@@ -559,6 +599,7 @@ export default function Page() {
           <main>No se pudo abrir la biblioteca de este navegador.</main>
         ) : (
           <Context
+            account={user.id}
             resources={resources}
             onChange={(next, removed) => {
               setResources(next);
@@ -579,6 +620,12 @@ export default function Page() {
           />
         ))}
       <Studia
+        user={user}
+        subjects={subjects}
+        history={history}
+        setHistory={setHistory}
+        course={course}
+        age={age}
         resources={resources}
         items={items}
         update={setItems}
@@ -599,34 +646,69 @@ export default function Page() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!draft.title.trim()) return;
-              setItems([
+              if (
+                draft.kind === 5 &&
+                !draft.allDay &&
+                (!draft.endTime || draft.time >= draft.endTime)
+              ) {
+                alert("La hora de fin debe ser posterior al inicio.");
+                return;
+              }
+              const next = [
                 ...items.filter((x) => x.id !== draft.id),
                 {
                   ...draft,
                   done: isTask(draft) && draft.done,
-                  id: draft.id || String(Date.now()),
+                  id: draft.id || crypto.randomUUID(),
                 },
-              ]);
+              ];
+              if (!reviewSchedule(items, next)) return;
+              setItems(next);
               setDate(new Date(draft.date + "T12:00"));
               modal.current?.close();
             }}
           >
             <h2>{draft.id ? "Editar evento" : "Nuevo evento"}</h2>
-            <label>
-              Título
-              <input
-                required
-                pattern=".*\S.*"
-                value={draft.title}
-                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              />
-            </label>
+            {draft.kind !== 5 && (
+              <label>
+                Título
+                <input
+                  required
+                  pattern=".*\S.*"
+                  value={draft.title}
+                  onChange={(e) =>
+                    setDraft({ ...draft, title: e.target.value })
+                  }
+                />
+              </label>
+            )}
             <label>
               Tipo
               <select
                 value={draft.kind}
                 onChange={(e) =>
-                  setDraft({ ...draft, kind: Number(e.target.value) })
+                  setDraft(
+                    Number(e.target.value) === 5
+                      ? {
+                          id: draft.id,
+                          kind: 5,
+                          title: "Tiempo libre",
+                          done: false,
+                          notes: "",
+                          time: "00:00",
+                          date: draft.date,
+                          endDate: draft.date,
+                          allDay: true,
+                        }
+                      : {
+                          ...draft,
+                          title: draft.kind === 5 ? "" : draft.title,
+                          kind: Number(e.target.value),
+                          allDay: false,
+                          endDate: undefined,
+                          endTime: undefined,
+                        },
+                  )
                 }
               >
                 {categories.map((c, i) => (
@@ -642,53 +724,146 @@ export default function Page() {
                 type="date"
                 required
                 value={draft.date}
-                onChange={(e) => setDraft({ ...draft, date: e.target.value })}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    date: e.target.value,
+                    endDate:
+                      draft.kind === 5 &&
+                      (!draft.endDate || draft.endDate < e.target.value)
+                        ? e.target.value
+                        : draft.endDate,
+                  })
+                }
               />
             </label>
-            <label>
-              Hora
-              <input
-                type="time"
-                required
-                value={draft.time}
-                onChange={(e) => setDraft({ ...draft, time: e.target.value })}
-              />
-            </label>
-            <label>
-              Detalles
-              <textarea
-                value={draft.notes}
-                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-              />
-            </label>
-            <details className="attachments" open={!!draft.resourceIds?.length}>
-              <summary>
-                Enlazar contexto ({draft.resourceIds?.length || 0})
-              </summary>
-              {!resources.length && (
-                <p>Añade una nota o archivo en Contexto.</p>
-              )}
-              {resources.map((r) => (
-                <div key={r.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={draft.resourceIds?.includes(r.id) || false}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          resourceIds: e.target.checked
-                            ? [...(draft.resourceIds || []), r.id]
-                            : draft.resourceIds?.filter((id) => id !== r.id),
-                        })
-                      }
-                    />
-                    {r.title}
-                  </label>
-                  <ResourceLink item={r} />
-                </div>
-              ))}
-            </details>
+            {draft.kind === 5 && (
+              <>
+                <label>
+                  Hasta (inclusive)
+                  <input
+                    type="date"
+                    min={draft.date}
+                    required
+                    value={draft.endDate || draft.date}
+                    onChange={(e) =>
+                      setDraft({ ...draft, endDate: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!draft.allDay}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        allDay: e.target.checked,
+                        time: e.target.checked ? "00:00" : "16:00",
+                        endTime: "18:00",
+                      })
+                    }
+                  />{" "}
+                  Días completos
+                </label>
+                <p>
+                  Studia respetará este tiempo. No necesitas indicar un motivo.
+                </p>
+              </>
+            )}
+            {!draft.allDay && (
+              <label>
+                {draft.kind === 5 ? "Inicio cada día" : "Hora"}
+                <input
+                  type="time"
+                  required
+                  value={draft.time}
+                  onChange={(e) => setDraft({ ...draft, time: e.target.value })}
+                />
+              </label>
+            )}
+            {draft.kind === 5 && !draft.allDay && (
+              <label>
+                Fin cada día
+                <input
+                  type="time"
+                  required
+                  value={draft.endTime || ""}
+                  onChange={(e) =>
+                    setDraft({ ...draft, endTime: e.target.value })
+                  }
+                />
+              </label>
+            )}
+            {draft.kind !== 5 && (
+              <>
+                <label>
+                  Asignatura
+                  <select
+                    value={draft.subjectId || ""}
+                    onChange={(e) => {
+                      const subject = subjects.find(
+                        (s) => s.id === e.target.value,
+                      );
+                      setDraft({
+                        ...draft,
+                        subjectId: subject?.id,
+                        title: draft.title || subject?.short || "",
+                      });
+                    }}
+                  >
+                    <option value="">Sin asignatura</option>
+                    {subjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.short} · {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Detalles
+                  <textarea
+                    value={draft.notes}
+                    onChange={(e) =>
+                      setDraft({ ...draft, notes: e.target.value })
+                    }
+                  />
+                </label>
+                <details
+                  className="attachments"
+                  open={!!draft.resourceIds?.length}
+                >
+                  <summary>
+                    Enlazar contexto ({draft.resourceIds?.length || 0})
+                  </summary>
+                  {!resources.length && (
+                    <p>Añade una nota o archivo en Contexto.</p>
+                  )}
+                  {resources.map((r) => (
+                    <div key={r.id}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={draft.resourceIds?.includes(r.id) || false}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              resourceIds: e.target.checked
+                                ? [...(draft.resourceIds || []), r.id]
+                                : draft.resourceIds?.filter(
+                                    (id) => id !== r.id,
+                                  ),
+                            })
+                          }
+                        />
+                        {r.title}
+                      </label>
+                      <ResourceLink item={r} />
+                    </div>
+                  ))}
+                </details>
+              </>
+            )}
             <button className="primary">Guardar</button>
             {draft.id && (
               <button
@@ -730,9 +905,6 @@ export default function Page() {
                 onChange={(event) => {
                   const enabled = event.target.checked;
                   setProactive(enabled);
-                  try {
-                    localStorage.setItem("studia-proactive", String(enabled));
-                  } catch {}
                 }}
               />
               Mensajes proactivos de Studia

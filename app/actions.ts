@@ -16,12 +16,37 @@ export function applyAction(items: Entry[], action: Action) {
     typeof event.done !== "boolean" ||
     !Number.isInteger(event.kind) ||
     event.kind < 0 ||
-    event.kind > 4 ||
+    event.kind > 5 ||
     !/^\d{4}-\d{2}-\d{2}$/.test(event.date) ||
     new Date(event.date).toISOString().slice(0, 10) !== event.date ||
     !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)
   )
     throw Error("Evento inválido");
+  if (event.kind === 5) {
+    const end = event.endDate || event.date;
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(end) ||
+      new Date(end).toISOString().slice(0, 10) !== end ||
+      end < event.date ||
+      (!event.allDay &&
+        (!event.endTime ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.endTime) ||
+          event.time >= event.endTime))
+    )
+      throw Error("Intervalo inválido");
+    return [
+      ...items.filter((i) => operation === "create" || i !== previous),
+      {
+        ...event,
+        endDate: end,
+        title: "Tiempo libre",
+        notes: "",
+        time: event.allDay ? "00:00" : event.time,
+        done: false,
+        id: operation === "create" ? crypto.randomUUID() : event.id,
+      },
+    ];
+  }
   let title = event.title.trim();
   let notes = event.notes;
   if (event.kind === 0 && title !== previous?.title) {
@@ -38,6 +63,7 @@ export function applyAction(items: Entry[], action: Action) {
   }
   const next = {
     ...event,
+    subjectId: operation === "update" ? previous?.subjectId : undefined,
     resourceIds: operation === "update" ? previous?.resourceIds : undefined,
     title,
     notes,
