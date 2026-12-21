@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { categories, Entry, shift, key, samples } from "./planner";
 import Studia from "./Studia";
+import { Context, library, ResourceLink, type Resource } from "./Context";
 
 const isTask = (entry: Entry) => entry.kind !== 4;
 
@@ -138,8 +139,40 @@ function Focus() {
   );
 }
 export default function Page() {
-  const [chat, setChat] = useState(false);
+  const [widget, setWidget] = useState<HTMLElement | null>(null);
+  const [proactive, setProactive] = useState(false);
+  const [phrase, setPhrase] = useState(0);
+  useEffect(() => {
+    try {
+      setProactive(localStorage.getItem("studia-proactive") === "true");
+    } catch {}
+  }, []);
+  const [tab, setTab] = useState("home");
+  const chat = tab === "chat";
+  const [resources, setResources] = useState<Resource[]>([]);
+  const [libraryError, setLibraryError] = useState(false);
+  useEffect(() => {
+    library()
+      .then(setResources)
+      .catch(() => setLibraryError(true));
+  }, []);
   const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    if (chat) return;
+    function rotate() {
+      try {
+        const next =
+          (Number(localStorage.getItem("studia-phrase") || 0) + 1) % 4;
+        localStorage.setItem("studia-phrase", String(next));
+        setPhrase(next);
+      } catch {
+        setPhrase((previous) => previous + 1);
+      }
+    }
+    rotate();
+    const id = setInterval(rotate, 15 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [chat]);
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
     try {
@@ -194,9 +227,35 @@ export default function Page() {
   );
   const day = ordered.filter((e) => e.date === selected);
   const tasks = day.filter(isTask);
-  const remaining = items.filter(
-    (e) => isTask(e) && e.date === key(today) && !e.done,
-  ).length;
+  const todayTasks = ordered.filter((e) => isTask(e) && e.date === key(today));
+  const nextTask = todayTasks.find((e) => !e.done);
+  const nextExam = ordered.find(
+    (e) => e.kind === 0 && !e.done && e.date > key(today),
+  );
+  const phrases = [
+    nextTask
+      ? "¿Empezamos con " + nextTask.title + "? Un bloque corto puede ayudarte."
+      : "Martín, hoy tienes las tareas al día.",
+    nextExam
+      ? "Tu próximo examen es " +
+        nextExam.title +
+        ". ¿Reservamos un rato para repasar?"
+      : "Martín, deja un hueco para descansar entre sesiones.",
+    nextTask
+      ? "En tu plan de hoy tienes " +
+        nextTask.title +
+        " a las " +
+        nextTask.time +
+        "."
+      : "¿Quieres preparar el plan de mañana, Martín?",
+    todayTasks.some((e) => e.done)
+      ? "¡Buen trabajo, Martín! Ya has completado " +
+        todayTasks.filter((e) => e.done).length +
+        " de " +
+        todayTasks.length +
+        " tareas."
+      : "Martín, ¿qué te gustaría aprender hoy?",
+  ];
   const pending = ordered.filter(
     (e) => !e.done && e.date >= key(today) && e.kind < 3,
   );
@@ -226,6 +285,7 @@ export default function Page() {
     requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
   }
   const widgets = {
+    studia: "Studia",
     plan: "Plan del día",
     timer: "Pomodoro",
     deadlines: "Próximas entregas",
@@ -252,10 +312,10 @@ export default function Page() {
         </b>
         <button
           title="Inicio"
-          aria-current={!chat ? "page" : undefined}
+          aria-current={tab === "home" ? "page" : undefined}
           aria-label="Inicio"
           onClick={() => {
-            setChat(false);
+            setTab("home");
             setDate(new Date());
             window.scrollTo(0, 0);
           }}
@@ -267,13 +327,22 @@ export default function Page() {
           title="Studia"
           aria-label="Studia"
           aria-current={chat ? "page" : undefined}
-          onClick={() => setChat(true)}
+          onClick={() => setTab("chat")}
         >
           <Sparkles />
           <span>Studia</span>
         </button>
+        <button
+          title="Contexto"
+          aria-label="Contexto"
+          aria-current={tab === "context" ? "page" : undefined}
+          onClick={() => setTab("context")}
+        >
+          <NotebookPen />
+          <span>Contexto</span>
+        </button>
       </nav>
-      <main hidden={chat}>
+      <main hidden={tab !== "home"}>
         <header>
           <div>
             <h1>
@@ -285,12 +354,7 @@ export default function Page() {
               , Martín <Sun />
             </h1>
             <p>
-              <Sparkles /> Studia ·{" "}
-              {remaining === 0
-                ? "¡Tareas al día!"
-                : remaining === 1
-                  ? "Te queda una tarea para hoy."
-                  : `Vamos paso a paso. Te quedan ${remaining} tareas para hoy.`}
+              <Sparkles /> Studia · {phrases[phrase % phrases.length]}
             </p>
           </div>
           <time>
@@ -409,6 +473,11 @@ export default function Page() {
             </footer>
           </section>
           <aside>
+            <section
+              id="studia-widget"
+              ref={setWidget}
+              hidden={hidden.includes("studia")}
+            />
             <section id="plan" hidden={hidden.includes("plan")}>
               <h2>
                 <NotebookPen />
@@ -485,11 +554,37 @@ export default function Page() {
           </aside>
         </article>
       </main>
+      {tab === "context" &&
+        (libraryError ? (
+          <main>No se pudo abrir la biblioteca de este navegador.</main>
+        ) : (
+          <Context
+            resources={resources}
+            onChange={(next, removed) => {
+              setResources(next);
+              if (removed)
+                setItems((old) =>
+                  old.map((e) =>
+                    e.resourceIds?.includes(removed)
+                      ? {
+                          ...e,
+                          resourceIds: e.resourceIds.filter(
+                            (id) => id !== removed,
+                          ),
+                        }
+                      : e,
+                  ),
+                );
+            }}
+          />
+        ))}
       <Studia
+        resources={resources}
         items={items}
         update={setItems}
         open={chat}
-        show={() => setChat(true)}
+        widget={widget}
+        proactive={proactive}
       />
       <dialog ref={modal}>
         <button
@@ -566,6 +661,34 @@ export default function Page() {
                 onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
               />
             </label>
+            <details className="attachments" open={!!draft.resourceIds?.length}>
+              <summary>
+                Enlazar contexto ({draft.resourceIds?.length || 0})
+              </summary>
+              {!resources.length && (
+                <p>Añade una nota o archivo en Contexto.</p>
+              )}
+              {resources.map((r) => (
+                <div key={r.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.resourceIds?.includes(r.id) || false}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          resourceIds: e.target.checked
+                            ? [...(draft.resourceIds || []), r.id]
+                            : draft.resourceIds?.filter((id) => id !== r.id),
+                        })
+                      }
+                    />
+                    {r.title}
+                  </label>
+                  <ResourceLink item={r} />
+                </div>
+              ))}
+            </details>
             <button className="primary">Guardar</button>
             {draft.id && (
               <button
@@ -600,6 +723,20 @@ export default function Page() {
                 {name}
               </label>
             ))}
+            <label>
+              <input
+                type="checkbox"
+                checked={proactive}
+                onChange={(event) => {
+                  const enabled = event.target.checked;
+                  setProactive(enabled);
+                  try {
+                    localStorage.setItem("studia-proactive", String(enabled));
+                  } catch {}
+                }}
+              />
+              Mensajes proactivos de Studia
+            </label>
           </>
         )}
       </dialog>

@@ -38,6 +38,7 @@ export function applyAction(items: Entry[], action: Action) {
   }
   const next = {
     ...event,
+    resourceIds: operation === "update" ? previous?.resourceIds : undefined,
     title,
     notes,
     id: operation === "create" ? crypto.randomUUID() : event.id,

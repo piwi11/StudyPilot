@@ -6,6 +6,7 @@ export const categories = [
   "Extraescolar",
 ];
 export type Entry = {
+  resourceIds?: string[];
   id: string;
   title: string;
   date: string;
