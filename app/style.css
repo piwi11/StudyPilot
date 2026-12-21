@@ -66,9 +66,6 @@ nav button {
 nav button:first-of-type {
   background: #dee9dc;
 }
-nav button:last-child {
-  margin-top: 42px;
-}
 main {
   margin-left: 190px;
   padding: 36px 3vw;
@@ -350,7 +347,6 @@ label select {
     padding: 8px;
   }
   nav button,
-  nav button:last-child,
   b {
     margin: 0;
     width: auto;

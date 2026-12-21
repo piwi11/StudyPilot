@@ -6,8 +6,6 @@ import {
   PanelLeftOpen,
   Clock,
   House,
-  CalendarDays,
-  ListChecks,
   Timer,
   Settings2,
   Plus,
@@ -193,41 +191,6 @@ export default function Page() {
           <House />
           <span>Inicio</span>
         </button>
-        <button
-          title="Calendario"
-          aria-label="Calendario"
-          onClick={() => jump("calendar")}
-        >
-          <CalendarDays />
-          <span>Calendario</span>
-        </button>
-        <button
-          title="Mi plan"
-          aria-label="Mi plan"
-          onClick={() => jump("plan")}
-        >
-          <ListChecks />
-          <span>Mi plan</span>
-        </button>
-        <button
-          title="Pomodoro"
-          aria-label="Pomodoro"
-          onClick={() => jump("timer")}
-        >
-          <Timer />
-          <span>Pomodoro</span>
-        </button>
-        <button
-          title="Widgets"
-          aria-label="Widgets"
-          onClick={() => {
-            setDraft(undefined);
-            modal.current?.showModal();
-          }}
-        >
-          <Settings2 />
-          <span>Widgets</span>
-        </button>
       </nav>
       <main>
         <header>
@@ -259,6 +222,17 @@ export default function Page() {
           <button className="primary" onClick={() => edit()}>
             <Plus />
             Nuevo evento
+          </button>
+          <button
+            title="Editar widgets"
+            aria-label="Editar widgets"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setDraft(undefined);
+              modal.current?.showModal();
+            }}
+          >
+            <Settings2 />
           </button>
         </header>
         {error && <p>No se pueden guardar los cambios en este navegador.</p>}
