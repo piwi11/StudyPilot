@@ -33,7 +33,7 @@ import {
   shift,
   key,
 } from "./planner";
-import { chatModels, availableVoiceModels, selectModel } from "./models";
+import { chatModels, voiceModels as voices, selectModel } from "./models";
 import Studia from "./Studia";
 import { Context, library, ResourceLink, type Resource } from "./Context";
 
@@ -158,7 +158,6 @@ export default function Page() {
 function Dashboard({ user: initial }: { user: User }) {
   const [user, setUser] = useState(initial);
   const name = user.username;
-  const voices = availableVoiceModels();
   const [chatModel, setChatModel] = useState(() =>
     selectModel(chatModels, user.state.chatModel),
   );

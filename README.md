@@ -66,9 +66,9 @@ Studia can create, edit and delete several events in one request. **Deshacer úl
 | Feature | Default | Other options |
 | --- | --- | --- |
 | Chat and calendar actions | GPT-6 Luna | GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3 Astra |
-| Dictation | GPT-Transcribe | GPT-4o mini Transcribe through February 25, 2027 UTC |
+| Dictation | GPT-Transcribe | — |
 
-Astra is the highest-cost chat option in the app. Model preferences are saved per account. The server falls back to the default when a saved option leaves the [model list](app/models.ts).
+Model preferences are saved per account. The server falls back to the default when a saved option leaves the [model list](app/models.ts).
 
 ### When Studia suggests something
 

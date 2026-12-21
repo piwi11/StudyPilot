@@ -17,9 +17,8 @@ export const chatModels = [
   },
   {
     id: "gpt-6.3-astra",
-    name: "GPT-6.3 Astra · Coste muy alto",
-    detail:
-      "Es el modelo más caro de la lista. Resérvalo para tareas especialmente difíciles. Para el día a día recomendamos Luna.",
+    name: "GPT-6.3 Astra",
+    detail: "Para tareas que requieren razonamiento avanzado.",
   },
 ];
 export const voiceModels = [
@@ -28,19 +27,7 @@ export const voiceModels = [
     name: "GPT-Transcribe",
     detail: "Recomendado para convertir tus grabaciones en texto editable.",
   },
-  {
-    id: "gpt-4o-mini-transcribe",
-    name: "GPT-4o mini Transcribe",
-    detail:
-      "Opción anterior de bajo coste. Disponible hasta el 26 de febrero de 2027.",
-    until: "2027-02-26",
-  },
 ];
-export function availableVoiceModels() {
-  return voiceModels.filter(
-    (model) => !model.until || Date.now() < Date.parse(model.until),
-  );
-}
 export function selectModel(models: { id: string }[], id?: string) {
   return models.find((model) => model.id === id)?.id ?? models[0].id;
 }
