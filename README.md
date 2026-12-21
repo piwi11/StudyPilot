@@ -26,7 +26,7 @@ Supported uploads include PDF, JPEG, PNG, WebP and plain text. Each Studia messa
 
 ### Settings
 
-Open Ajustes at the end of the navigation menu to choose home widgets, proactive reminders and Studia models. Changes save automatically per account. Chat defaults to GPT-6 Luna, with GPT-6.1 Terra and GPT-6.2 Sol as alternatives. Dictation defaults to GPT-Transcribe. GPT-4o mini Transcribe remains available until its scheduled retirement on February 26, 2027. The server falls back to the default when a saved model is unavailable in the app's list.
+Open Ajustes at the end of the navigation menu to choose home widgets, proactive reminders and Studia models. Changes save automatically per account. Chat defaults to GPT-6 Luna, with GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra as alternatives. Astra is the highest-cost option and is intended for occasional use. Dictation defaults to GPT-Transcribe. GPT-4o mini Transcribe remains available until its scheduled retirement on February 26, 2027. The server falls back to the default when a saved model is unavailable in the app's list.
 
 ### Studia on localhost
 

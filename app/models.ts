@@ -15,6 +15,12 @@ export const chatModels = [
     name: "GPT-6.2 Sol",
     detail: "Para consultas complejas y planes con varios pasos. Mayor coste.",
   },
+  {
+    id: "gpt-6.3-astra",
+    name: "GPT-6.3 Astra · Coste muy alto",
+    detail:
+      "Es el modelo más caro de la lista. Resérvalo para tareas especialmente difíciles. Para el día a día recomendamos Luna.",
+  },
 ];
 export const voiceModels = [
   {
