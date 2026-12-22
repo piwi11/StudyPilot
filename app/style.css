@@ -365,7 +365,7 @@ label select {
   }
   aside {
     margin-top: 22px;
-    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
   }
 }
 @media (max-width: 620px) {
@@ -374,12 +374,16 @@ label select {
   }
   h1 {
     font-size: 34px;
+    overflow-wrap: anywhere;
   }
   section {
     padding: 12px;
   }
   .toolbar h2 {
     width: 100%;
+  }
+  .grid small {
+    padding-inline: 0;
   }
   .grid > div {
     min-height: 74px;
@@ -646,10 +650,41 @@ nav button[aria-current="page"] {
   .task button[aria-pressed="true"] {
     background-color: #dce9cd;
   }
-  .grid,
-  aside > *,
   .task svg {
     animation: appear 190ms ease-out;
+  }
+  main:not([hidden]) {
+    animation: enter-view 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .grid {
+    animation: reveal-calendar 280ms ease-out;
+  }
+  aside > section,
+  .account-grid > section {
+    animation: enter-view 320ms ease-out backwards;
+  }
+  :is(aside, .account-grid) > section:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  :is(aside, .account-grid) > section:nth-child(n + 3) {
+    animation-delay: 100ms;
+  }
+  nav button[aria-current="page"] svg,
+  .selected > :is(.number, .today) {
+    animation: pop-in 320ms ease-out;
+  }
+  @media (hover: hover) {
+    .primary,
+    nav button svg {
+      transition:
+        translate 180ms ease-out,
+        background-color 160ms ease,
+        scale 120ms ease;
+    }
+    .primary:hover,
+    nav button:hover svg {
+      translate: 0 -2px;
+    }
   }
   dialog,
   dialog::backdrop {
@@ -683,6 +718,26 @@ nav button[aria-current="page"] {
   from {
     opacity: 0.35;
     translate: 0 3px;
+  }
+}
+@keyframes enter-view {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes reveal-calendar {
+  from {
+    opacity: 0.4;
+    scale: 0.985;
+  }
+}
+@keyframes pop-in {
+  from {
+    scale: 0.85;
+  }
+  55% {
+    scale: 1.12;
   }
 }
 main[hidden] {
@@ -1137,12 +1192,68 @@ main[hidden] {
     margin-bottom: 0;
   }
 }
-@media (max-width: 1180px) {
+@media (min-width: 701px) and (max-width: 1180px) {
+  nav b {
+    flex-shrink: 0;
+    margin-right: 16px;
+    font-size: 30px;
+  }
   nav .settings-link {
     margin-left: auto;
-    position: sticky;
-    right: 0;
-    background: #fffcf5;
+  }
+}
+nav:not(.compact) b span {
+  max-width: 165px;
+  overflow: visible;
+}
+@media (max-width: 700px) {
+  nav {
+    display: grid;
+    grid-template-columns: 44px repeat(4, minmax(0, 1fr));
+    padding: 6px 4px;
+    border: 0;
+    border-bottom: 1px solid #dedacc;
+  }
+  nav b {
+    display: none;
+  }
+  nav button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 1px;
+    min-width: 0;
+    min-height: 44px;
+    font-size: clamp(11px, 3.4vw, 14px);
+    line-height: 18px;
+  }
+  nav button[aria-current="page"] {
+    color: #344f43;
+    font-weight: 800;
+  }
+  nav.compact span {
+    display: none;
+  }
+  nav:not(.compact) ~ .chat {
+    height: calc(100dvh - 65px);
+  }
+  nav.compact ~ .chat {
+    height: calc(100dvh - 57px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    nav button span,
+    nav.compact button span {
+      display: block;
+      max-width: 100%;
+      max-height: 18px;
+      transition: max-height 220ms ease, opacity 160ms ease;
+    }
+    nav.compact button span {
+      max-height: 0;
+    }
+    .chat {
+      transition: height 220ms ease;
+    }
   }
 }
 .preferences h2 {
