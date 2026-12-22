@@ -6,7 +6,6 @@ import { reviewSchedule, key, type Entry } from "./planner";
 import { applyAction } from "./actions";
 import { RichText } from "./Markdown";
 import type { Subject, User, Turn } from "./Account";
-import { mailRequest } from "./mail-request";
 import { evaluate } from "./signals";
 async function sendEmail(owner: string, payload: object) {
   const response = await fetch("/api/mail", {
@@ -204,36 +203,6 @@ export default function Studia({
     try {
       const form = new FormData();
       const now = new Date();
-      const type = mailRequest(text);
-      if (type) {
-        try {
-          await sendEmail(user.id, {
-            type,
-            date: key(now),
-            time: now.toTimeString().slice(0, 5),
-            subjects: type === "exam" ? subjects : undefined,
-            items: before.map(({ resourceIds, notes, ...entry }) => ({
-              ...entry,
-              notes: type === "exam" ? notes : undefined,
-            })),
-          });
-          save({
-            message: text,
-            reply:
-              type === "exam"
-                ? "Te he enviado el resumen de tu próximo examen y las sesiones de estudio a tu correo verificado."
-                : "Te he enviado la agenda de hoy a tu correo verificado.",
-          });
-          setText("");
-        } catch (error) {
-          setError(
-            error instanceof Error
-              ? error.message
-              : "No pude enviar la agenda.",
-          );
-        }
-        return;
-      }
       form.set(
         "context",
         JSON.stringify({

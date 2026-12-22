@@ -25,17 +25,17 @@ function emailHtml(subject: string, text: string, pin?: string) {
     .map((paragraph, index) => {
       const body = escapeHtml(paragraph).replaceAll("\n", "<br>");
       if (pin && index === 0)
-        return `<p>Introduce este código en StudyPilot. Caduca en 10 minutos.</p><div style="background:#edf1ff;color:#3444a5;border-radius:12px;padding:18px 4px;font:bold 30px monospace;letter-spacing:5px;text-align:center">${pin}</div>`;
-      return `<p style="margin:16px 0 0;padding:14px 16px;background:${index === 0 ? "#edf1ff" : "#f6f7fa"};border-radius:10px;overflow-wrap:anywhere">${body}</p>`;
+        return `<p>Introduce este código en StudyPilot. Caduca en 10 minutos.</p><div style="background:#dee9dc;color:#344f43;border-radius:12px;padding:18px 4px;font:bold 30px monospace;letter-spacing:5px;text-align:center">${pin}</div>`;
+      return `<p style="margin:16px 0 0;padding:14px 16px;background:${index === 0 ? "#dee9dc" : "#faf6eb"};border-radius:10px;overflow-wrap:anywhere">${body}</p>`;
     })
     .join("");
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head>
- <body style="margin:0;background:#f1f3fa;font:16px/1.6 Arial,sans-serif;color:#293451">
+ <body style="margin:0;background-color:#faf6eb;background-image:linear-gradient(#aa937014 1px,transparent 1px),linear-gradient(90deg,#aa937014 1px,transparent 1px);background-size:24px 24px;font:16px/1.6 Nunito,'Trebuchet MS',sans-serif;color:#393731">
  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:28px 12px">
- <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:white;border-radius:18px;text-align:left">
- <tr><td style="background:#3946ad;color:white;padding:18px 24px;border-radius:18px 18px 0 0;font-size:20px"><strong>✈&#160; StudyPilot</strong></td></tr>
- <tr><td style="padding:26px 24px"><h1 style="font-size:24px;line-height:1.3;margin:0;color:#192342">${title}</h1>${sections}</td></tr>
- <tr><td style="padding:18px 24px;border-top:1px solid #e8eaf3;font-size:13px;color:#596683">StudyPilot · Mensaje automático. No respondas a este correo.</td></tr>
+ <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fffef9;border:1px solid #dedacc;border-radius:18px;text-align:left">
+ <tr><td style="background:#344f43;color:#fffcf5;padding:18px 24px;border-radius:18px 18px 0 0;font:700 29px Caveat,'Segoe Print',cursive"><strong><span style="color:#c6dace">✈</span>&#160; StudyPilot</strong></td></tr>
+ <tr><td style="padding:26px 24px"><h1 style="font-size:24px;line-height:1.3;margin:0;color:#393731">${title}</h1>${sections}</td></tr>
+ <tr><td style="padding:18px 24px;border-top:1px solid #dedacc;font-size:13px;color:#645e55">StudyPilot · Mensaje automático. No respondas a este correo.</td></tr>
  </table></td></tr></table></body></html>`;
 }
 

@@ -80,71 +80,70 @@ async function test() {
   assert.equal((await (await patch()).json()).verification, true);
   assert.equal((await (await account.GET()).json()).email, user.email);
   assert.equal((await patch(code())).status, 200);
-  const alert = { type: "signal", signal: "one", reply: "Reminder" };
+  const { evaluate } = require("../app/signals.ts");
+  const { next } = evaluate(
+    [{ id: "a", kind: 0, title: "Science", date: "2026-01-03", time: "12:00" }],
+    [],
+    [],
+    new Date("2026-01-02T10:00"),
+  );
+  assert.ok(next);
+  const alert = { type: "signal", signal: next.signal, reply: next.reply };
   const send = (data) => mail.POST(request(data, user.id));
   assert.equal((await send(alert)).status, 200);
   await send(alert);
   assert.equal(inbox.length, 3);
+  assert.equal(inbox.at(-1).text, next.reply);
   assert.equal(inbox.at(-1).to.address, "new@example.com");
-  const date = "2026-01-02";
-  assert.equal(
-    (
-      await send({
-        type: "today",
-        date,
-        items: [
-          { date, time: "10:00", kind: 1, title: "Project" },
-          { date: "2026-01-03", title: "Tomorrow" },
-        ],
-      })
-    ).status,
-    200,
-  );
-  assert.match(inbox.at(-1).text, /Project/);
-  assert.doesNotMatch(inbox.at(-1).text, /Tomorrow/);
-  const { mailRequest } = require("../app/mail-request.ts");
-  assert.equal(
-    mailRequest(
-      "Envíame un correo con lo que tengo para el siguiente examen y los días de estudio",
-    ),
-    "exam",
-  );
-  assert.equal(mailRequest("Mándame por correo mi próximo examen"), "exam");
-  assert.equal(mailRequest("Envíame al correo lo que tengo para hoy"), "today");
-  assert.equal(
-    mailRequest("No me mandes por correo mi próximo examen"),
-    undefined,
-  );
-  assert.ok(
-    inbox.every((message) => message.html.includes("<html") && message.text),
-  );
-  assert.ok(inbox[0].html.includes(inbox[0].text.match(/\d{6}/)[0]));
-  const query = { type: "exam", date, time: "09:00", subjects: [], items: [] };
-  assert.equal((await send(query)).status, 400);
-  const entry = {
-    date,
-    time: "10:00",
-    kind: 3,
-    title: "Revision",
-    subjectId: "a",
+  const studia = require("../app/api/studia/route.ts");
+  const { flushReminders } = require("../app/reminders.ts");
+  process.env.OPENAI_API_KEY = "mock";
+  let sendAt = null;
+  global.fetch = async (url, options) => {
+    const payload = JSON.parse(options.body);
+    assert.equal(payload.tools[0].name, "send_email");
+    return Response.json({
+      status: "completed",
+      output: [
+        {
+          type: "function_call",
+          name: "send_email",
+          arguments: JSON.stringify({
+            subject: "Science revision",
+            body: "<script> & chapter 2",
+            sendAt,
+          }),
+        },
+      ],
+    });
   };
-  query.items = [
-    {
-      ...entry,
-      time: "14:00",
-      kind: 0,
-      title: "Science",
-      notes: "<script> & chapter 2",
-    },
-    entry,
-    { ...entry, subjectId: "b", title: "Unrelated" },
-    { ...entry, time: "15:00", title: "Late" },
-  ];
-  assert.equal((await send(query)).status, 200);
-  const report = inbox.at(-1);
-  assert.match(report.html, /&lt;script&gt; &amp; chapter 2/);
-  assert.match(report.text, /Revision/);
-  assert.doesNotMatch(report.html, /Unrelated|Late|<script>/);
+  async function ask() {
+    const form = new FormData();
+    form.set("message", "Please remind me to revise chapter two.");
+    form.set("context", "{}");
+    return studia.POST(
+      new Request("http://localhost/api/studia", {
+        method: "POST",
+        headers: {
+          host: "localhost",
+          origin: "http://localhost",
+          "x-account": user.id,
+        },
+        body: form,
+      }),
+    );
+  }
+  assert.equal((await ask()).status, 200);
+  assert.equal(inbox.length, 4);
+  assert.match(inbox.at(-1).html, /&lt;script&gt; &amp; chapter 2/);
+  assert.ok(inbox.every((m) => m.html.includes("#344f43") && m.text));
+  sendAt = "2099-01-01T10:00";
+  assert.equal((await ask()).status, 200);
+  await flushReminders();
+  assert.equal(inbox.length, 4);
+  db().exec("UPDATE reminders SET due=0");
+  await Promise.all([flushReminders(), flushReminders()]);
+  assert.equal(inbox.length, 5);
   const email = "new@example.com";
   const reset = (code, password = "replacement-password", address = email) =>
     account.POST(request({ action: "reset", email: address, password, code }));

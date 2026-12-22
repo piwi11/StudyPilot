@@ -22,6 +22,8 @@ CREATE TRIGGER IF NOT EXISTS require_material_owner BEFORE INSERT ON materials
 WHEN NOT EXISTS (SELECT 1 FROM users WHERE id=NEW.owner)
 BEGIN SELECT RAISE(ABORT,'Unknown material owner'); END;
 CREATE TABLE IF NOT EXISTS email_codes(email TEXT PRIMARY KEY,scope TEXT,id TEXT UNIQUE,digest TEXT,created INTEGER,remaining INTEGER);
+CREATE TABLE IF NOT EXISTS reminders(id INTEGER PRIMARY KEY,owner TEXT REFERENCES users(id) ON DELETE CASCADE,email TEXT,subject TEXT,body TEXT,due INTEGER,attempts INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS reminders_due ON reminders(due);
 CREATE TABLE IF NOT EXISTS deliveries(owner TEXT REFERENCES users(id) ON DELETE CASCADE,signal TEXT,created INTEGER,PRIMARY KEY(owner,signal));
 CREATE TABLE IF NOT EXISTS attempts(login TEXT PRIMARY KEY,count INTEGER,until INTEGER);`);
   if (
