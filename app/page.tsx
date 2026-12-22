@@ -99,23 +99,17 @@ export default async function Landing() {
             <ShieldCheck /> Privacidad
           </h2>
           <p>
-            Tu perfil, calendario, conversaciones y recuerdos de Studia se
-            guardan en el servidor de StudyPilot. Puedes borrar tu perfil y esos
-            datos desde «Mi cuenta».
+            StudyPilot guarda tus datos en su servidor. Puedes eliminarlos
+            desde «Mi cuenta».
           </p>
-          <details>
-            <summary>¿Qué información recibe OpenAI?</summary>
-            <p>
-              Cuando envías un mensaje a Studia, OpenAI recibe el texto, la
-              fecha y hora, tu calendario, asignaturas, preferencias de
-              planificación, conversaciones recientes y, si los indicaste, edad
-              y curso. Tu biografía queda fuera.
-            </p>
-            <p>
-              Si confirmas una grabación, se envía a OpenAI para transcribirla.
-              Puedes revisar el texto antes de enviarlo al chat.
-            </p>
-          </details>
+          <p>
+            Studia envía a OpenAI tus mensajes, datos académicos, calendario y
+            audios que confirmas. Por defecto, OpenAI no usa estos datos para
+            entrenar sus modelos.
+          </p>
+          <a href="https://developers.openai.com/api/docs/guides/your-data/">
+            Cómo trata OpenAI tus datos <ArrowRight />
+          </a>
         </div>
         <div id="planes" className={s.plan}>
           <h2>Planes</h2>

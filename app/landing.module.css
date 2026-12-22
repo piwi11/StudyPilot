@@ -183,8 +183,7 @@
   gap: 6%;
   padding-top: 32px;
 }
-.info summary,
-.plan a {
+.info a {
   cursor: pointer;
   margin-top: 18px;
   font-weight: 800;
