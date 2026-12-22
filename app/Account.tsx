@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { migrateProfile } from "./copilot";
 import type { Entry } from "./planner";
 export type Subject = {
   id: string;
@@ -24,6 +25,8 @@ export type Turn = {
   sentAt?: number;
 };
 export type State = {
+  academic?: import("./copilot").AcademicProfile;
+  noticeHours?: number;
   chatModel: string;
   voiceModel: string;
   items: Entry[];
@@ -34,6 +37,8 @@ export type State = {
   course?: string;
   age?: string;
   bio?: string;
+  preferences?: string;
+  adaptive?: boolean;
 };
 export type User = {
   id: string;
@@ -415,7 +420,21 @@ export function Profile({
   const [challenge, setChallenge] = useState("");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
-  const [bio, setBio] = useState(user.state.bio || "");
+  const [preferences, setPreferences] = useState(() => {
+    const old = migrateProfile(user.state.academic);
+    if (user.state.preferences !== undefined) return user.state.preferences;
+    const names = subjects
+      .filter((s) => old?.priorities?.includes(s.id))
+      .map((s) => s.name);
+    return [
+      names.length ? "Prioridades: " + names.join(", ") : "",
+      old?.goal,
+      old?.difficulty,
+      old?.preference,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  });
   const [dirty, setDirty] = useState(false);
   function edit(s?: Subject) {
     setEditing(s);
@@ -495,15 +514,21 @@ export function Profile({
                     return;
                   }
                   setChallenge("");
-                  const { username, email, bio, course, age } = data;
+                  const { username, email, preferences, course, age } = data;
                   profile({
                     ...user,
                     verified: 1,
                     username,
                     email,
-                    state: { ...user.state, age, course, bio },
+                    state: {
+                      ...user.state,
+                      age,
+                      course,
+                      preferences,
+                      academic: undefined,
+                    },
                   });
-                  setBio(bio);
+                  setPreferences(preferences);
                   setDirty(false);
                   setNotice("Cambios guardados");
                 } catch {
@@ -562,16 +587,43 @@ export function Profile({
                   </label>
                 </div>
                 <label>
-                  Sobre mí <small>{bio.length}/240</small>
+                  Preferencias <small>{preferences.length}/1200</small>
                   <textarea
-                    name="bio"
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                    maxLength={240}
-                    rows={3}
-                    placeholder="Qué estudias, qué te interesa o qué te gustaría conseguir…"
+                    name="preferences"
+                    value={preferences}
+                    onChange={(e) => setPreferences(e.target.value)}
+                    maxLength={1200}
+                    rows={5}
+                    placeholder="Por ejemplo, quiero mejorar en Física y Matemáticas. Me cuesta organizar los trabajos largos y prefiero estudiar por la tarde con descansos cortos."
                   />
+                  <small>
+                    Studia usará tus preferencias al conversar contigo y las
+                    enviará a OpenAI con tus mensajes.
+                  </small>
                 </label>
+                {user.state.bio && (
+                  <details>
+                    <summary>Texto anterior de «Sobre mí»</summary>
+                    <p>{user.state.bio}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreferences(
+                          [preferences, user.state.bio]
+                            .filter(Boolean)
+                            .join("\n"),
+                        );
+                        setDirty(true);
+                      }}
+                      disabled={
+                        preferences.includes(user.state.bio) ||
+                        preferences.length + user.state.bio.length + 1 > 1200
+                      }
+                    >
+                      Añadir a mis preferencias
+                    </button>
+                  </details>
+                )}
                 {challenge && <Verification email={challenge} />}
                 <button
                   className="primary"

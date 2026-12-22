@@ -1,4 +1,4 @@
-import { protectedAt, key, type Entry } from "./planner";
+import { protectedAt, key, shift, type Entry } from "./planner";
 import type { Subject, Turn } from "./Account";
 export function evaluate(
   items: Entry[],
@@ -21,10 +21,55 @@ export function evaluate(
   );
   if (active) {
     const end = active.allDay
-      ? new Date((active.endDate || active.date) + "T00:00")
+      ? new Date(
+          (active.weekly ? key(now) : active.endDate || active.date) + "T00:00",
+        )
       : new Date(key(now) + "T" + active.endTime);
     if (active.allDay) end.setDate(end.getDate() + 1);
     return { next: undefined, wake: end.getTime() - now.getTime() };
+  }
+  const today = key(now);
+  const recent = key(shift(now, -1));
+  for (const entry of items) {
+    if (
+      entry.kind !== 3 ||
+      entry.done ||
+      entry.date < recent ||
+      entry.date > today
+    )
+      continue;
+    const delay =
+      time(entry) + ((entry.duration || 30) + 15) * minute - now.getTime();
+    const signal = [entry.id, entry.date, entry.time, "missed"].join("/");
+    if (delay > 0) wake = Math.min(wake, delay);
+    else if (!seen.has(signal))
+      candidates.push({
+        signal,
+        priority: 2,
+        reply:
+          "«" +
+          entry.title +
+          "» sigue sin marcar. ¿La terminaste o buscamos otro hueco?",
+      });
+  }
+  const loads = new Map<string, number>();
+  for (const entry of pending) {
+    if (entry.kind > 3 || entry.date > key(shift(now, 3))) continue;
+    loads.set(entry.date, (loads.get(entry.date) || 0) + 1);
+  }
+  for (const [date, count] of loads) {
+    const signal = "workload/" + date;
+    if (count >= 4 && !seen.has(signal))
+      candidates.push({
+        signal,
+        priority: 2,
+        reply:
+          "Tienes " +
+          count +
+          " compromisos académicos el " +
+          date +
+          ". ¿Repartimos el trabajo para dejarte descansos?",
+      });
   }
   for (const [i, e] of pending.entries()) {
     const left = time(e) - now.getTime();
@@ -47,6 +92,7 @@ export function evaluate(
           time(e) -
           new Date((block.endDate || block.date) + "T00:00").getTime();
         if (
+          !block.weekly &&
           block.allDay &&
           gap >= day &&
           gap < 4 * day &&
@@ -56,7 +102,7 @@ export function evaluate(
             time(e) - time(block) + 7 * day,
             "break/" + block.id,
             5,
-            `Tienes el examen de ${title} justo después de tus días libres. ¿Preparamos un repaso antes del ${block.date}?`,
+            `Tienes el examen de ${title} justo después de tus días reservados. ¿Preparamos un repaso antes del ${block.date}?`,
           );
       }
     if (other && time(other) === time(e))
@@ -76,11 +122,12 @@ export function evaluate(
           (x.done || time(x) > now.getTime()) &&
           (e.subjectId
             ? x.subjectId === e.subjectId
-            : x.title.toLowerCase().includes(title.toLowerCase())),
+            : x.sourceId === e.id ||
+              x.title.toLowerCase().includes(title.toLowerCase())),
       )
     )
       consider(
-        3 * day,
+        7 * day,
         "exam",
         2,
         `No veo un repaso de ${title} para el examen del ${e.date}. ¿Buscamos un hueco?`,

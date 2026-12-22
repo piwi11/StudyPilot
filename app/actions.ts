@@ -1,4 +1,4 @@
-import type { Entry } from "./planner";
+import { categories, type Entry } from "./planner";
 export type Action = {
   operation: "create" | "update" | "delete";
   event: Entry;
@@ -24,6 +24,8 @@ export function applyAction(items: Entry[], action: Action) {
     throw Error("Evento inválido");
   if (event.kind === 5) {
     const end = event.endDate || event.date;
+    if (event.weekly !== undefined && typeof event.weekly !== "boolean")
+      throw Error("Repetición inválida");
     if (
       !/^\d{4}-\d{2}-\d{2}$/.test(end) ||
       new Date(end).toISOString().slice(0, 10) !== end ||
@@ -38,8 +40,11 @@ export function applyAction(items: Entry[], action: Action) {
       ...items.filter((i) => operation === "create" || i !== previous),
       {
         ...event,
-        endDate: end,
-        title: "Tiempo libre",
+        endDate: event.weekly && !event.endDate ? "" : end,
+        title:
+          event.title === categories[5] && previous?.kind === 5
+            ? previous.title
+            : event.title.trim().slice(0, 80),
         notes: "",
         time: event.allDay ? "00:00" : event.time,
         done: false,
@@ -63,6 +68,8 @@ export function applyAction(items: Entry[], action: Action) {
   }
   const next = {
     ...event,
+    duration: event.kind === 3 ? previous?.duration : undefined,
+    sourceId: event.kind === 3 ? previous?.sourceId : undefined,
     subjectId: operation === "update" ? previous?.subjectId : undefined,
     resourceIds: operation === "update" ? previous?.resourceIds : undefined,
     title,

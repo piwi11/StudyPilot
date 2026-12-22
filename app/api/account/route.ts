@@ -15,7 +15,7 @@ export async function PATCH(request: Request) {
     .toLowerCase();
   const age = String(input.age ?? "");
   const course = String(input.course ?? "").trim();
-  const bio = String(input.bio ?? "").trim();
+  const preferences = String(input.preferences ?? "").trim();
   if (!/^[\p{L}\p{N}_.-]{2,40}$/u.test(username))
     return fail(
       "Usa de 2 a 40 letras, números, puntos, guiones o guiones bajos.",
@@ -24,9 +24,9 @@ export async function PATCH(request: Request) {
   if (
     (age && (!/^\d+$/.test(age) || Number(age) < 1 || Number(age) > 120)) ||
     course.length > 80 ||
-    bio.length > 240
+    preferences.length > 1200
   )
-    return fail("Revisa la edad, el curso y la descripción.");
+    return fail("Revisa la edad, el curso y las preferencias.");
   const existing = db()
     .prepare("SELECT email,verified FROM users WHERE id=?")
     .get(owner)!;
@@ -48,7 +48,19 @@ export async function PATCH(request: Request) {
       username,
       username.toLowerCase(),
       email,
-      JSON.stringify({ age, course, bio }),
+      JSON.stringify({
+        age,
+        course,
+        preferences,
+        academic: {
+          priority: null,
+          priorities: null,
+          goal: null,
+          difficulty: null,
+          preference: null,
+          minutes: null,
+        },
+      }),
       owner,
       input.previousUsername,
       input.previousEmail,
@@ -58,7 +70,7 @@ export async function PATCH(request: Request) {
       "El usuario o el correo ya están en uso, o el perfil ha cambiado en otra pestaña.",
       409,
     );
-  return Response.json({ username, email, age, course, bio });
+  return Response.json({ username, email, age, course, preferences });
 }
 export async function DELETE(request: Request) {
   const { owner, jar } = await session();
@@ -107,6 +119,8 @@ export async function PUT(request: Request) {
   delete state.age;
   delete state.course;
   delete state.bio;
+  delete state.preferences;
+  delete state.academic;
   delete state.notes;
   const result = db()
     .prepare(

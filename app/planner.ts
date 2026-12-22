@@ -4,9 +4,12 @@ export const categories = [
   "Deberes",
   "Estudio",
   "Extraescolar",
-  "Tiempo libre",
+  "Tiempo reservado",
 ];
 export type Entry = {
+  weekly?: boolean;
+  duration?: number;
+  sourceId?: string;
   endDate?: string;
   endTime?: string;
   allDay?: boolean;
@@ -21,6 +24,13 @@ export type Entry = {
   done: boolean;
 };
 export function occurs(e: Entry, date: string) {
+  if (e.kind === 5 && e.weekly)
+    return (
+      date >= e.date &&
+      (!e.endDate || date <= e.endDate) &&
+      new Date(date + "T12:00").getDay() ===
+        new Date(e.date + "T12:00").getDay()
+    );
   return (
     e.date === date ||
     (e.kind === 5 && e.date < date && (e.endDate || e.date) >= date)
@@ -34,28 +44,41 @@ export function protectedAt(e: Entry, date: string, time: string) {
   );
 }
 export function scheduleLabel(e: Entry) {
+  if (e.kind === 3 && e.duration) return e.time + " · " + e.duration + " min";
   return e.kind !== 5
     ? e.time
     : e.allDay
       ? "Todo el día"
       : e.time + "–" + e.endTime;
 }
+export function overlapsReservation(block: Entry, entry: Entry) {
+  if (!occurs(block, entry.date) || block.kind !== 5) return false;
+  if (protectedAt(block, entry.date, entry.time)) return true;
+  const minutes = (value: string) =>
+    Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  return (
+    entry.kind === 3 &&
+    entry.time < block.time &&
+    minutes(entry.time) + (entry.duration || 30) > minutes(block.time)
+  );
+}
 export function reviewSchedule(before: Entry[], after: Entry[]) {
   const conflicts = new Set<string>();
   for (const entry of after) {
     if (entry.kind === 5) continue;
     for (const block of after) {
-      if (!protectedAt(block, entry.date, entry.time)) continue;
+      if (!overlapsReservation(block, entry)) continue;
       if (
         before.some(
           (old) =>
             old.id === entry.id &&
             old.date === entry.date &&
-            old.time === entry.time,
+            old.time === entry.time &&
+            old.kind === entry.kind &&
+            old.duration === entry.duration,
         ) &&
         before.some(
-          (old) =>
-            old.id === block.id && protectedAt(old, entry.date, entry.time),
+          (old) => old.id === block.id && overlapsReservation(old, entry),
         )
       )
         continue;
@@ -65,7 +88,7 @@ export function reviewSchedule(before: Entry[], after: Entry[]) {
   return (
     !conflicts.size ||
     confirm(
-      "Estos eventos coinciden con tiempo libre reservado:\n" +
+      "Estos eventos coinciden con tiempo reservado:\n" +
         [...conflicts].join("\n") +
         "\n¿Guardar igualmente?",
     )

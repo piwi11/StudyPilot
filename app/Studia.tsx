@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Mic, Send, Check, Sparkles, Trash2, X } from "lucide-react";
-import { reviewSchedule, key, type Entry } from "./planner";
+import { categories, reviewSchedule, key, type Entry } from "./planner";
 import { applyAction } from "./actions";
 import { RichText } from "./Markdown";
 import type { Subject, User, Turn } from "./Account";
+import { progress } from "./copilot";
 import { evaluate } from "./signals";
 async function sendEmail(owner: string, payload: object) {
   const response = await fetch("/api/mail", {
@@ -27,6 +28,8 @@ export default function Studia({
   open,
   widget,
   proactive,
+  academic,
+  noticeHours,
 }: {
   user: User;
   subjects: Subject[];
@@ -39,6 +42,8 @@ export default function Studia({
   open: boolean;
   widget: HTMLElement | null;
   proactive: boolean;
+  academic: import("./copilot").AcademicProfile;
+  noticeHours: number;
 }) {
   const [text, setText] = useState("");
   const [phase, setPhase] = useState("");
@@ -132,7 +137,10 @@ export default function Studia({
           .slice()
           .reverse()
           .find((t) => t.sentAt)?.sentAt || 0;
-      const pause = Math.max(quiet, last + 3600000 - now.getTime());
+      const pause = Math.max(
+        quiet,
+        last + noticeHours * 3600000 - now.getTime(),
+      );
       if (pause > 0) {
         timer = setTimeout(check, pause);
         return;
@@ -169,6 +177,7 @@ export default function Studia({
     };
   }, [
     proactive,
+    noticeHours,
     busy,
     recording,
     clip,
@@ -208,8 +217,17 @@ export default function Studia({
         JSON.stringify({
           date: key(now),
           time: now.toTimeString().slice(0, 5),
-          items: before.map(({ resourceIds, ...entry }) => entry),
+          items: before.map(({ resourceIds, ...entry }) =>
+            entry.kind === 5 ? { ...entry, title: categories[5] } : entry,
+          ),
           subjects,
+          academic: {
+            ...academic,
+            estimatedMinutes:
+              academic.adaptive === false
+                ? 25
+                : progress(before, now).estimatedMinutes,
+          },
           course,
           age,
           recent: history.slice(-3).map((t) => ({
@@ -236,7 +254,8 @@ export default function Studia({
         }
         const after: Entry[] = data.actions.reduce(applyAction, before);
         for (const event of after) {
-          if (before.includes(event) || event.subjectId) continue;
+          if (before.includes(event) || event.kind === 5 || event.subjectId)
+            continue;
           const subject = subjects.find((s) =>
             [s.name, s.short].some(
               (label) => label.toLowerCase() === event.title.toLowerCase(),
@@ -248,7 +267,7 @@ export default function Studia({
           save({
             message: data.message,
             reply:
-              "He conservado tu tiempo libre. No se ha aplicado ningún cambio.",
+              "He conservado tu tiempo reservado. No se ha aplicado ningún cambio.",
           });
           setText("");
           return;
@@ -538,7 +557,8 @@ export default function Studia({
         {open && controls}
         <small>
           OpenAI recibe el mensaje o audio, el calendario, las asignaturas, la
-          edad, el curso, los apuntes y hasta tres intercambios recientes.
+          edad, el curso, las preferencias, los apuntes y hasta tres
+          intercambios recientes.
         </small>
       </main>
     </>

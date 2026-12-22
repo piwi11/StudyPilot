@@ -58,7 +58,7 @@ export default async function Landing() {
               16:00 <span>Repasar biología</span>
             </div>
             <div>
-              17:00 <span>Tiempo libre</span>
+              17:00 <span>Tiempo reservado</span>
             </div>
           </div>
         </div>
@@ -76,10 +76,10 @@ export default async function Landing() {
           </div>
           <div>
             <Coffee />
-            <h3>2. Reserva tu tiempo libre</h3>
+            <h3>2. Reserva tiempo para ti</h3>
             <p>
-              Si el martes quieres desconectar a partir de las cinco, marca esa
-              franja como tiempo libre. StudyPilot te avisará si algo coincide.
+              Si el martes quieres desconectar a partir de las cinco, reserva
+              esa franja cada semana. StudyPilot te avisará si algo coincide.
             </p>
           </div>
           <div>
@@ -99,8 +99,8 @@ export default async function Landing() {
             <ShieldCheck /> Privacidad
           </h2>
           <p>
-            StudyPilot guarda tus datos en su servidor. Puedes eliminarlos
-            desde «Mi cuenta».
+            StudyPilot guarda tus datos en su servidor. Puedes eliminarlos desde
+            «Mi cuenta».
           </p>
           <p>
             Studia envía a OpenAI tus mensajes, datos académicos, calendario y
@@ -115,7 +115,7 @@ export default async function Landing() {
           <h2>Planes</h2>
           <h3>Gratis</h3>
           <p>
-            Hoy puedes organizar tu calendario, reservar tiempo libre y usar el
+            Hoy puedes organizar tu calendario, reservar tiempo y usar el
             temporizador de estudio sin suscripción.
           </p>
           <a href="/home">

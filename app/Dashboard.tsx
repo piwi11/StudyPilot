@@ -34,6 +34,7 @@ import {
   key,
 } from "./planner";
 import { chatModels, voiceModels as voices, selectModel } from "./models";
+import { Copilot } from "./DailyPlan";
 import Studia from "./Studia";
 import { MemoryPanel } from "./memory";
 
@@ -169,6 +170,22 @@ function Dashboard({ user: initial }: { user: User }) {
   const { age = "", course = "" } = user.state;
   const [widget, setWidget] = useState<HTMLElement | null>(null);
   const [proactive, setProactive] = useState(user.state.proactive ?? false);
+  const [adaptive, setAdaptive] = useState(
+    user.state.adaptive ?? user.state.academic?.adaptive ?? true,
+  );
+  const academic = {
+    adaptive,
+    preference: user.state.preferences ?? user.state.academic?.preference ?? "",
+    ...(user.state.preferences === undefined
+      ? {
+          priorities: user.state.academic?.priorities,
+          goal: user.state.academic?.goal,
+          difficulty: user.state.academic?.difficulty,
+        }
+      : {}),
+  };
+  const [noticeHours, setNoticeHours] = useState(user.state.noticeHours || 1);
+
   const [phrase, setPhrase] = useState(0);
 
   const [tab, setTab] = useState("home");
@@ -201,7 +218,13 @@ function Dashboard({ user: initial }: { user: User }) {
   }, []);
   const toggleLabel = collapsed ? "Ampliar menú" : "Reducir menú";
   const [date, setDate] = useState<Date>(),
-    [items, setItems] = useState<Entry[]>(user.state.items || []),
+    [items, setItems] = useState<Entry[]>(() =>
+      (user.state.items || []).map((e) =>
+        e.kind === 5 && e.title === "Tiempo libre"
+          ? { ...e, title: categories[5] }
+          : e,
+      ),
+    ),
     [weekly, setWeekly] = useState(false),
     [draft, setDraft] = useState<Entry>(),
     [hidden, setHidden] = useState<string[]>(user.state.hidden || []);
@@ -214,6 +237,8 @@ function Dashboard({ user: initial }: { user: User }) {
     history,
     subjects,
     proactive,
+    adaptive,
+    noticeHours,
   });
   useEffect(() => setDate(new Date()), []);
   if (!date) return <main>StudyPilot…</main>;
@@ -296,6 +321,7 @@ function Dashboard({ user: initial }: { user: User }) {
   }
   const widgets = {
     studia: "Studia",
+    copilot: "¿Qué estudio ahora?",
     plan: "Plan del día",
     timer: "Pomodoro",
     deadlines: "Próximas entregas",
@@ -449,9 +475,32 @@ function Dashboard({ user: initial }: { user: User }) {
                       : "(verifica tu correo en Mi cuenta para recibirlos también allí)"}
                   </label>
                 </div>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={adaptive}
+                    onChange={(event) => setAdaptive(event.target.checked)}
+                  />{" "}
+                  Adaptar las sugerencias a mis sesiones completadas
+                </label>
+                {proactive && (
+                  <label>
+                    Tiempo mínimo entre avisos
+                    <select
+                      value={noticeHours}
+                      onChange={(e) => setNoticeHours(Number(e.target.value))}
+                    >
+                      {[1, 3, 6, 12, 24].map((h) => (
+                        <option key={h} value={h}>
+                          {h} h
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <p>
-                  Avisos de exámenes, entregas y conflictos de horario mientras
-                  usas StudyPilot.
+                  Avisos de exámenes, entregas, sesiones pendientes, días
+                  cargados y conflictos de horario mientras usas StudyPilot.
                 </p>
               </section>
             </div>
@@ -607,6 +656,18 @@ function Dashboard({ user: initial }: { user: User }) {
               ref={setWidget}
               hidden={hidden.includes("studia")}
             />
+            <section id="copilot" hidden={hidden.includes("copilot")}>
+              <Copilot
+                items={items}
+                now={today}
+                profile={academic}
+                save={(next) => {
+                  setItems(next);
+                  setDate(today);
+                }}
+                editPreferences={() => setTab("account")}
+              />
+            </section>
             <section id="plan" hidden={hidden.includes("plan")}>
               <h2>
                 <NotebookPen />
@@ -694,6 +755,8 @@ function Dashboard({ user: initial }: { user: User }) {
         update={setItems}
         open={chat}
         widget={tab === "home" && !hidden.includes("studia") ? widget : null}
+        academic={academic}
+        noticeHours={noticeHours}
         proactive={proactive}
       />
       <dialog ref={modal}>
@@ -708,7 +771,7 @@ function Dashboard({ user: initial }: { user: User }) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!draft.title.trim()) return;
+              if (draft.kind !== 5 && !draft.title.trim()) return;
               if (
                 draft.kind === 5 &&
                 !draft.allDay &&
@@ -721,6 +784,10 @@ function Dashboard({ user: initial }: { user: User }) {
                 ...items.filter((x) => x.id !== draft.id),
                 {
                   ...draft,
+                  title:
+                    draft.kind === 5
+                      ? draft.title.trim() || categories[5]
+                      : draft.title,
                   done: isTask(draft) && draft.done,
                   id: draft.id || crypto.randomUUID(),
                 },
@@ -732,6 +799,24 @@ function Dashboard({ user: initial }: { user: User }) {
             }}
           >
             <h2>{draft.id ? "Editar evento" : "Nuevo evento"}</h2>
+            {draft.kind === 3 && (
+              <label>
+                Duración en minutos
+                <input
+                  type="number"
+                  min="1"
+                  max="240"
+                  value={draft.duration ?? ""}
+                  placeholder="30"
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      duration: Number(e.target.value) || undefined,
+                    })
+                  }
+                />
+              </label>
+            )}
             {draft.kind !== 5 && (
               <label>
                 Título
@@ -755,7 +840,7 @@ function Dashboard({ user: initial }: { user: User }) {
                       ? {
                           id: draft.id,
                           kind: 5,
-                          title: "Tiempo libre",
+                          title: categories[5],
                           done: false,
                           notes: "",
                           time: "00:00",
@@ -767,6 +852,7 @@ function Dashboard({ user: initial }: { user: User }) {
                           ...draft,
                           title: draft.kind === 5 ? "" : draft.title,
                           kind: Number(e.target.value),
+                          weekly: false,
                           allDay: false,
                           endDate: undefined,
                           endTime: undefined,
@@ -793,7 +879,9 @@ function Dashboard({ user: initial }: { user: User }) {
                     date: e.target.value,
                     endDate:
                       draft.kind === 5 &&
-                      (!draft.endDate || draft.endDate < e.target.value)
+                      ((!draft.weekly &&
+                        (!draft.endDate || draft.endDate === draft.date)) ||
+                        (draft.endDate && draft.endDate < e.target.value))
                         ? e.target.value
                         : draft.endDate,
                   })
@@ -803,12 +891,65 @@ function Dashboard({ user: initial }: { user: User }) {
             {draft.kind === 5 && (
               <>
                 <label>
-                  Hasta (inclusive)
+                  Motivo (opcional)
+                  <input
+                    list="reservation-reasons"
+                    placeholder="Tiempo reservado"
+                    maxLength={80}
+                    value={draft.title === categories[5] ? "" : draft.title}
+                    onChange={(event) =>
+                      setDraft({ ...draft, title: event.target.value })
+                    }
+                  />
+                  <datalist id="reservation-reasons">
+                    {[
+                      "Descanso",
+                      "Compromiso",
+                      "Vacaciones",
+                      "Día ocupado",
+                    ].map((reason) => (
+                      <option key={reason} value={reason} />
+                    ))}
+                  </datalist>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!draft.weekly}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        weekly: event.target.checked,
+                        endDate:
+                          event.target.checked && draft.endDate === draft.date
+                            ? ""
+                            : draft.endDate || draft.date,
+                      })
+                    }
+                  />{" "}
+                  Repetir cada semana
+                  {draft.date &&
+                    " · " +
+                      new Date(draft.date + "T12:00").toLocaleDateString("es", {
+                        weekday: "long",
+                      })}
+                </label>
+                {draft.weekly && (
+                  <p>
+                    Se repite el mismo día de la semana. Si dejas el fin en
+                    blanco, se repetirá indefinidamente. Los cambios afectan a
+                    toda la serie.
+                  </p>
+                )}
+                <label>
+                  {draft.weekly
+                    ? "Última fecha (opcional)"
+                    : "Hasta (inclusive)"}
                   <input
                     type="date"
                     min={draft.date}
-                    required
-                    value={draft.endDate || draft.date}
+                    required={!draft.weekly}
+                    value={draft.endDate || (draft.weekly ? "" : draft.date)}
                     onChange={(e) =>
                       setDraft({ ...draft, endDate: e.target.value })
                     }
@@ -830,13 +971,14 @@ function Dashboard({ user: initial }: { user: User }) {
                   Días completos
                 </label>
                 <p>
-                  Studia respetará este tiempo. No necesitas indicar un motivo.
+                  Studia respetará este tiempo. El motivo se verá en tu
+                  calendario.
                 </p>
               </>
             )}
             {!draft.allDay && (
               <label>
-                {draft.kind === 5 ? "Inicio cada día" : "Hora"}
+                {draft.kind === 5 ? "Inicio" : "Hora"}
                 <input
                   type="time"
                   required
@@ -847,7 +989,7 @@ function Dashboard({ user: initial }: { user: User }) {
             )}
             {draft.kind === 5 && !draft.allDay && (
               <label>
-                Fin cada día
+                Fin
                 <input
                   type="time"
                   required
@@ -899,7 +1041,13 @@ function Dashboard({ user: initial }: { user: User }) {
               <button
                 type="button"
                 onClick={() => {
-                  if (confirm("¿Eliminar este evento?")) {
+                  if (
+                    confirm(
+                      draft.weekly
+                        ? "¿Eliminar toda la serie semanal?"
+                        : "¿Eliminar este evento?",
+                    )
+                  ) {
                     setItems(items.filter((x) => x.id !== draft.id));
                     modal.current?.close();
                   }
