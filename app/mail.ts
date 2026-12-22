@@ -1,0 +1,142 @@
+import nodemailer from "nodemailer";
+import { createHash, randomInt, randomUUID } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+
+export function validEmail(email: string) {
+  return (
+    email.length <= 254 &&
+    /^[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email)
+  );
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function emailHtml(subject: string, text: string, pin?: string) {
+  const title = escapeHtml(subject.replace(" · StudyPilot", ""));
+  const sections = text
+    .split("\n\n")
+    .map((paragraph, index) => {
+      const body = escapeHtml(paragraph).replaceAll("\n", "<br>");
+      if (pin && index === 0)
+        return `<p>Introduce este código en StudyPilot. Caduca en 10 minutos.</p><div style="background:#edf1ff;color:#3444a5;border-radius:12px;padding:18px 4px;font:bold 30px monospace;letter-spacing:5px;text-align:center">${pin}</div>`;
+      return `<p style="margin:16px 0 0;padding:14px 16px;background:${index === 0 ? "#edf1ff" : "#f6f7fa"};border-radius:10px;overflow-wrap:anywhere">${body}</p>`;
+    })
+    .join("");
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head>
+ <body style="margin:0;background:#f1f3fa;font:16px/1.6 Arial,sans-serif;color:#293451">
+ <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:28px 12px">
+ <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:white;border-radius:18px;text-align:left">
+ <tr><td style="background:#3946ad;color:white;padding:18px 24px;border-radius:18px 18px 0 0;font-size:20px"><strong>✈&#160; StudyPilot</strong></td></tr>
+ <tr><td style="padding:26px 24px"><h1 style="font-size:24px;line-height:1.3;margin:0;color:#192342">${title}</h1>${sections}</td></tr>
+ <tr><td style="padding:18px 24px;border-top:1px solid #e8eaf3;font-size:13px;color:#596683">StudyPilot · Mensaje automático. No respondas a este correo.</td></tr>
+ </table></td></tr></table></body></html>`;
+}
+
+export async function deliver(
+  to: string,
+  subject: string,
+  text: string,
+  pin?: string,
+) {
+  const {
+    SMTP_HOST: host,
+    SMTP_USER: user,
+    SMTP_PASS: pass,
+    SMTP_FROM: from = user,
+  } = process.env;
+  const port = Number(process.env.SMTP_PORT || 587);
+  if (!host || !user || !pass || !from)
+    return "El servidor de correo todavía no está configurado.";
+  try {
+    const transport = nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      requireTLS: true,
+      auth: { user, pass },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 20000,
+    });
+    await transport.sendMail({
+      from,
+      to: { name: "", address: to },
+      subject,
+      text,
+      html: emailHtml(subject, text, pin),
+    });
+  } catch {
+    return "No se pudo enviar el correo. Inténtalo más tarde.";
+  }
+}
+
+function digest(id: string, code: string) {
+  return createHash("sha256")
+    .update(id + code)
+    .digest("hex");
+}
+
+export async function verifyEmail(
+  sql: DatabaseSync,
+  email: string,
+  scope: string,
+  code: unknown,
+) {
+  const now = Date.now();
+  sql.prepare("DELETE FROM email_codes WHERE created<=?").run(now - 600000);
+  if (!code) {
+    const id = randomUUID();
+    const pin = randomInt(1000000).toString().padStart(6, "0");
+    if (
+      !sql
+        .prepare(
+          `INSERT INTO email_codes VALUES(?,?,?,?,?,5)
+ ON CONFLICT(email) DO UPDATE SET scope=excluded.scope,id=excluded.id,digest=excluded.digest,created=excluded.created,remaining=5
+ WHERE email_codes.created<=?`,
+        )
+        .run(email, scope, id, digest(id, pin), now, now - 60000).changes
+    )
+      return Response.json(
+        { error: "Espera un minuto entre envíos." },
+        { status: 429 },
+      );
+    const error = await deliver(
+      email,
+      scope.startsWith("reset:")
+        ? "Restablece tu contraseña de StudyPilot"
+        : "Verifica tu correo de StudyPilot",
+      `Tu código ${scope.startsWith("reset:") ? "para cambiar tu contraseña" : "de verificación"} es ${pin}. Caduca en 10 minutos.\n\nNo compartas este código. Si no lo has solicitado, ignora este mensaje.`,
+      pin,
+    );
+    if (error) {
+      sql.prepare("DELETE FROM email_codes WHERE id=?").run(id);
+      return Response.json({ error }, { status: 503 });
+    }
+    return Response.json({ verification: true });
+  }
+  const row = sql
+    .prepare(
+      "UPDATE email_codes SET remaining=remaining-1 WHERE email=? AND scope=? AND remaining>0 RETURNING id,digest",
+    )
+    .get(email, scope);
+  if (
+    !row ||
+    typeof code !== "string" ||
+    !/^\d{6}$/.test(code) ||
+    row.digest !== digest(String(row.id), code) ||
+    !sql.prepare("DELETE FROM email_codes WHERE id=?").run(row.id).changes
+  )
+    return Response.json(
+      {
+        error: "Código incorrecto, agotado o caducado. Puedes solicitar otro.",
+      },
+      { status: 400 },
+    );
+}

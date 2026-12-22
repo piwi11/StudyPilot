@@ -441,7 +441,10 @@ function Dashboard({ user: initial }: { user: User }) {
                       checked={proactive}
                       onChange={(e) => setProactive(e.target.checked)}
                     />
-                    Mensajes proactivos
+                    Mensajes proactivos{" "}
+                    {user.verified
+                      ? "en Studia y por correo"
+                      : "(verifica tu correo en Mi cuenta para recibirlos también allí)"}
                   </label>
                 </div>
                 <p>

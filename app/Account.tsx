@@ -39,15 +39,166 @@ export type User = {
   id: string;
   username: string;
   email: string;
+  verified: number;
   state: Partial<State>;
   version: number;
 };
+function Verification({ email }: { email: string }) {
+  return (
+    <div>
+      <p role="status">Enviamos un código a {email}. Caduca en 10 minutos.</p>
+      <label>
+        Código de verificación
+        <input
+          name="code"
+          required
+          inputMode="numeric"
+          pattern="[0-9]{6}"
+          maxLength={6}
+          autoComplete="one-time-code"
+        />
+      </label>
+    </div>
+  );
+}
+function PasswordReset({ back }: { back: (message: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  return (
+    <>
+      <h2>Recuperar contraseña</h2>
+      <form
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const resend =
+            (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
+              "name",
+            ) === "resend";
+          const address = String(form.get("email"));
+          if (
+            email &&
+            !resend &&
+            form.get("password") !== form.get("confirm")
+          ) {
+            setNotice("Las contraseñas no coinciden.");
+            return;
+          }
+          setBusy(true);
+          setNotice("");
+          try {
+            const response = await fetch("/api/account", {
+              method: "POST",
+              body: JSON.stringify({
+                action: "reset",
+                email: address,
+                ...(email && !resend
+                  ? { code: form.get("code"), password: form.get("password") }
+                  : {}),
+              }),
+            });
+            const result = await response.json();
+            if (!response.ok) {
+              setNotice(result.error);
+              return;
+            }
+            if (result.verification) {
+              setEmail(address);
+              setNotice(
+                "Si el correo está verificado, recibirás un código válido durante 10 minutos. Espera un minuto antes de pedir otro.",
+              );
+            } else
+              back(
+                "Contraseña actualizada. Inicia sesión con tu nueva contraseña.",
+              );
+          } catch {
+            setNotice("No se pudo conectar al servidor.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          Correo electrónico
+          <input
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            readOnly={busy}
+            onChange={() => {
+              setEmail("");
+              setNotice("");
+            }}
+          />
+        </label>
+        {email && (
+          <>
+            <label>
+              Código de verificación
+              <input
+                name="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+              />
+            </label>
+            <label>
+              Nueva contraseña
+              <input
+                type="password"
+                name="password"
+                autoComplete="new-password"
+                minLength={10}
+                maxLength={256}
+                placeholder="Mínimo 10 caracteres"
+                required
+              />
+            </label>
+            <label>
+              Repite la contraseña
+              <input
+                type="password"
+                name="confirm"
+                autoComplete="new-password"
+                minLength={10}
+                maxLength={256}
+                required
+              />
+            </label>
+          </>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        <button className="primary" disabled={busy}>
+          {busy
+            ? "Un momento…"
+            : email
+              ? "Cambiar contraseña"
+              : "Enviar código"}
+        </button>
+        {email && (
+          <button name="resend" formNoValidate disabled={busy}>
+            Reenviar código
+          </button>
+        )}
+      </form>
+      <button disabled={busy} onClick={() => back("")}>
+        Volver al inicio de sesión
+      </button>
+    </>
+  );
+}
 export function Access({
   children,
 }: {
   children: (user: User) => React.ReactNode;
 }) {
   const [user, setUser] = useState<User | null>();
+  const [challenge, setChallenge] = useState("");
+  const [reset, setReset] = useState(false);
   const [register, setRegister] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -74,73 +225,121 @@ export function Access({
         <b>
           <Send /> StudyPilot
         </b>
-        <h2>{register ? "Crear cuenta" : "Iniciar sesión"}</h2>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError("");
-            const data = Object.fromEntries(new FormData(e.currentTarget));
-            try {
-              const r = await fetch("/api/account", {
-                method: "POST",
-                body: JSON.stringify({
-                  ...data,
-                  action: register ? "register" : "login",
-                }),
-              });
-              if (!r.ok) {
-                setError((await r.json()).error);
-                return;
-              }
-              refreshAccounts();
-            } catch {
-              setError("No se pudo conectar al servidor.");
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <label>
-            {register ? "Nombre de usuario" : "Usuario o correo electrónico"}
-            <input
-              name="username"
-              required
-              autoComplete="username"
-              maxLength={register ? 40 : 254}
-            />
-          </label>
-          {register && (
-            <label>
-              Correo electrónico
-              <input name="email" type="email" autoComplete="email" required />
-            </label>
-          )}
-          <label>
-            Contraseña
-            <input
-              name="password"
-              type="password"
-              required
-              minLength={register ? 10 : 1}
-              maxLength={256}
-              placeholder={register ? "Mínimo 10 caracteres" : ""}
-              autoComplete={register ? "new-password" : "current-password"}
-            />
-          </label>
-          {error && <p role="alert">{error}</p>}
-          <button disabled={busy} className="primary">
-            {register ? "Crear cuenta" : "Entrar"}
-          </button>
-        </form>
-        <button
-          onClick={() => {
-            setRegister(!register);
-            setError("");
-          }}
-        >
-          {register ? "Ya tengo cuenta" : "Crear una cuenta"}
-        </button>
+        {reset ? (
+          <PasswordReset
+            back={(message) => {
+              setReset(false);
+              setError(message);
+            }}
+          />
+        ) : (
+          <>
+            <h2>{register ? "Crear cuenta" : "Iniciar sesión"}</h2>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy(true);
+                setError("");
+                const data = Object.fromEntries(new FormData(e.currentTarget));
+                if (
+                  (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                    "name",
+                  ) === "resend"
+                )
+                  delete data.code;
+                try {
+                  const r = await fetch("/api/account", {
+                    method: "POST",
+                    body: JSON.stringify({
+                      ...data,
+                      action: register ? "register" : "login",
+                    }),
+                  });
+                  if (!r.ok) {
+                    setError((await r.json()).error);
+                    return;
+                  }
+                  if ((await r.json()).verification) {
+                    setChallenge(String(data.email));
+                    setError(challenge ? "Código reenviado." : "");
+                    return;
+                  }
+                  refreshAccounts();
+                } catch {
+                  setError("No se pudo conectar al servidor.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <label>
+                {register
+                  ? "Nombre de usuario"
+                  : "Usuario o correo electrónico"}
+                <input
+                  name="username"
+                  onChange={() => setChallenge("")}
+                  required
+                  autoComplete="username"
+                  maxLength={register ? 40 : 254}
+                />
+              </label>
+              {register && (
+                <label>
+                  Correo electrónico
+                  <input
+                    onChange={() => setChallenge("")}
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                  />
+                </label>
+              )}
+              <label>
+                Contraseña
+                <input
+                  name="password"
+                  type="password"
+                  required
+                  minLength={register ? 10 : 1}
+                  maxLength={256}
+                  placeholder={register ? "Mínimo 10 caracteres" : ""}
+                  autoComplete={register ? "new-password" : "current-password"}
+                />
+              </label>
+              {challenge && <Verification email={challenge} />}
+              {error && <p role="alert">{error}</p>}
+              <button disabled={busy} className="primary">
+                {challenge
+                  ? "Verificar y crear cuenta"
+                  : register
+                    ? "Crear cuenta"
+                    : "Entrar"}
+              </button>
+              {challenge && (
+                <button name="resend" formNoValidate disabled={busy}>
+                  Reenviar código
+                </button>
+              )}
+            </form>
+            {!register && (
+              <button disabled={busy} onClick={() => setReset(true)}>
+                ¿Has olvidado tu contraseña?
+              </button>
+            )}
+            <button
+              disabled={busy}
+              onClick={() => {
+                setChallenge("");
+                setRegister(!register);
+                setError("");
+              }}
+            >
+              {register ? "Ya tengo cuenta" : "Crear una cuenta"}
+            </button>
+          </>
+        )}
       </section>
     </div>
   );
@@ -213,6 +412,7 @@ export function Profile({
 }) {
   const [editing, setEditing] = useState<Subject>();
   const dialog = useRef<HTMLDialogElement>(null);
+  const [challenge, setChallenge] = useState("");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [bio, setBio] = useState(user.state.bio || "");
@@ -264,6 +464,12 @@ export function Profile({
                 e.preventDefault();
                 const form = e.currentTarget;
                 const fields = Object.fromEntries(new FormData(form));
+                if (
+                  (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                    "name",
+                  ) === "resend"
+                )
+                  delete fields.code;
                 setPending(true);
                 try {
                   const r = await fetch("/api/account", {
@@ -283,9 +489,16 @@ export function Profile({
                     setNotice(data.error);
                     return;
                   }
+                  if (data.verification) {
+                    setNotice(challenge ? "Código reenviado." : "");
+                    setChallenge(String(fields.email));
+                    return;
+                  }
+                  setChallenge("");
                   const { username, email, bio, course, age } = data;
                   profile({
                     ...user,
+                    verified: 1,
                     username,
                     email,
                     state: { ...user.state, age, course, bio },
@@ -324,6 +537,7 @@ export function Profile({
                     maxLength={254}
                     autoComplete="email"
                     defaultValue={user.email}
+                    onChange={() => setChallenge("")}
                   />
                 </label>
                 <div className="study-fields">
@@ -358,9 +572,26 @@ export function Profile({
                     placeholder="Qué estudias, qué te interesa o qué te gustaría conseguir…"
                   />
                 </label>
-                <button className="primary" disabled={!dirty || pending}>
-                  {pending ? "Guardando…" : "Guardar cambios"}
+                {challenge && <Verification email={challenge} />}
+                <button
+                  className="primary"
+                  disabled={
+                    (!dirty && !!user.verified && !challenge) || pending
+                  }
+                >
+                  {pending
+                    ? "Guardando…"
+                    : challenge
+                      ? "Verificar y guardar"
+                      : !user.verified
+                        ? "Verificar correo"
+                        : "Guardar cambios"}
                 </button>
+                {challenge && (
+                  <button name="resend" formNoValidate>
+                    Reenviar código
+                  </button>
+                )}
               </fieldset>
               <p role="status">{notice}</p>
             </form>

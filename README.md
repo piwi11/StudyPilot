@@ -17,6 +17,18 @@ npm ci
 npm run dev -- --hostname 127.0.0.1
 ```
 
+Before registering, configure SMTP in `.env.local` and restart the server. Existing accounts can still sign in without SMTP. Use the provider's SMTP credentials and keep them out of Git.
+
+```dotenv
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=studia@example.com
+SMTP_PASS=replace-with-app-password
+SMTP_FROM="StudyPilot <studia@example.com>"
+```
+
+Port 465 uses implicit TLS. Other ports require STARTTLS. The sender defaults to the SMTP username. Registration and email changes require a six-digit code. Codes expire after ten minutes or five incorrect guesses. Request a replacement after one minute. Existing users can verify their address in the profile.
+
 Open [StudyPilot](http://127.0.0.1:3000), select **Crear una cuenta**, and register with a username, email and password of at least 10 characters. You can sign in with either your username or your email.
 
 To run the production build locally, stop the development server and run these commands.
@@ -84,7 +96,7 @@ Model preferences are saved per account. The server falls back to the default wh
 
 Home greetings rotate when you enter Home and every 15 minutes. Proactive messages are **off by default**. When enabled, local rules look for conflicting events, approaching deadlines, exams without planned revision and exams shortly after a break.
 
-These checks run while the page is visible between 08:00 and 21:00 local time. They respect protected time, suppress repeated suggestions and make no API calls. There is no background worker or email delivery when the app is closed.
+These checks run while the page is visible between 08:00 and 21:00 local time. They respect protected time, suppress repeated suggestions and run locally. When proactive messages are enabled, Studia also emails each new reminder to the verified account address. Direct Spanish email requests for today's agenda or the next exam run without the AI model. The exam report includes calendar notes and pending study sessions before the exam, matched by subject ID or title when an ID is missing. All messages include HTML and plain text. Run `node tests/mail.cjs` to test with a mock mailbox. Delivery failures appear in the chat and are not retried automatically. There is no background worker or email delivery when the app is closed.
 
 ## Data and privacy
 
@@ -98,6 +110,8 @@ These checks run while the page is visible between 08:00 and 21:00 local time. T
 Each account has a separate file at `.studypilot/data/<account-id>/recuerdos.md`. The server migrates existing planning notes from SQLite on first access. The Contexto tab and event attachments have been removed. Previously uploaded materials remain in the local database until account deletion. Studia can no longer access them.
 
 **Mi cuenta** lets you edit your username, email, age, course and a private bio of up to 240 characters. The bio stays out of Studia requests. Changing either sign-in identifier preserves your account data. Confirming **Borrar perfil** deletes the account, its calendar, conversation, planning notes and legacy materials, and revokes all its sessions.
+
+Use the forgot-password link on the sign-in screen to request a single-use code at the verified address. The same expiry and attempt limits apply as for registration. A successful reset signs out all sessions and requires a fresh login.
 
 Passwords are hashed with salted scrypt. Sessions use HTTP-only cookies and expire after seven days. Use one editing tab per account. The server rejects conflicting planner saves.
 
@@ -122,5 +136,5 @@ The following features are planned or under consideration.
 
 - **Academic results** — Record grades and grading scales by subject, review extracted report card data before saving it, and adapt revision suggestions to results and student feedback.
 - **Planning** — Add recurring activities, travel time, weekly availability and a persistent history of calendar changes.
-- **Accounts and notifications** — Add email verification, password recovery, optional email reminders and background processing.
+- **Accounts and notifications** — Add background processing.
 - **Personalization** — Explore more interface languages, dashboard layouts and additional SP tools.

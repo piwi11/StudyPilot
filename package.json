@@ -9,8 +9,10 @@
   "dependencies": {
     "@fontsource/caveat": "latest",
     "@fontsource/nunito": "latest",
+    "@types/nodemailer": "^8.0.2",
     "lucide-react": "latest",
     "next": "^16",
+    "nodemailer": "^10.6.10",
     "react": "^19",
     "react-dom": "^19",
     "react-markdown": "^10.1.0",

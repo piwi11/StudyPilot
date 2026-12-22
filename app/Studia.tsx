@@ -6,7 +6,16 @@ import { reviewSchedule, key, type Entry } from "./planner";
 import { applyAction } from "./actions";
 import { RichText } from "./Markdown";
 import type { Subject, User, Turn } from "./Account";
+import { mailRequest } from "./mail-request";
 import { evaluate } from "./signals";
+async function sendEmail(owner: string, payload: object) {
+  const response = await fetch("/api/mail", {
+    method: "POST",
+    headers: { "x-account": owner, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw new Error((await response.json()).error);
+}
 export default function Studia({
   user,
   subjects,
@@ -131,6 +140,12 @@ export default function Studia({
       }
       const { next, wake } = evaluate(items, subjects, history, now);
       if (next) {
+        if (user.verified)
+          void sendEmail(user.id, {
+            type: "signal",
+            signal: next.signal,
+            reply: user.username + ", " + next.reply,
+          }).catch((error) => setError(error.message));
         setHistory((old) =>
           old.some((t) => t.signal === next.signal)
             ? old
@@ -189,6 +204,36 @@ export default function Studia({
     try {
       const form = new FormData();
       const now = new Date();
+      const type = mailRequest(text);
+      if (type) {
+        try {
+          await sendEmail(user.id, {
+            type,
+            date: key(now),
+            time: now.toTimeString().slice(0, 5),
+            subjects: type === "exam" ? subjects : undefined,
+            items: before.map(({ resourceIds, notes, ...entry }) => ({
+              ...entry,
+              notes: type === "exam" ? notes : undefined,
+            })),
+          });
+          save({
+            message: text,
+            reply:
+              type === "exam"
+                ? "Te he enviado el resumen de tu próximo examen y las sesiones de estudio a tu correo verificado."
+                : "Te he enviado la agenda de hoy a tu correo verificado.",
+          });
+          setText("");
+        } catch (error) {
+          setError(
+            error instanceof Error
+              ? error.message
+              : "No pude enviar la agenda.",
+          );
+        }
+        return;
+      }
       form.set(
         "context",
         JSON.stringify({

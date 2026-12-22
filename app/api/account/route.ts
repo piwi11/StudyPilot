@@ -1,3 +1,4 @@
+import { verifyEmail, validEmail } from "../../mail";
 import { authenticate, db, fail, local, session } from "../../server";
 import { deleteMemory } from "../../memory-store";
 export const POST = authenticate;
@@ -19,17 +20,29 @@ export async function PATCH(request: Request) {
     return fail(
       "Usa de 2 a 40 letras, números, puntos, guiones o guiones bajos.",
     );
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    return fail("Revisa el correo electrónico.");
+  if (!validEmail(email)) return fail("Revisa el correo electrónico.");
   if (
     (age && (!/^\d+$/.test(age) || Number(age) < 1 || Number(age) > 120)) ||
     course.length > 80 ||
     bio.length > 240
   )
     return fail("Revisa la edad, el curso y la descripción.");
+  const existing = db()
+    .prepare("SELECT email,verified FROM users WHERE id=?")
+    .get(owner)!;
+  if (existing.email !== email || !existing.verified) {
+    if (
+      db()
+        .prepare("SELECT 1 FROM users WHERE email=? AND id<>?")
+        .get(email, owner)
+    )
+      return fail("Correo ya registrado.", 409);
+    const response = await verifyEmail(db(), email, owner, input.code);
+    if (response) return response;
+  }
   const result = db()
     .prepare(
-      "UPDATE OR IGNORE users SET username=?,login=?,email=?,state=json_patch(state,?) WHERE id=? AND username=? AND email=?",
+      "UPDATE OR IGNORE users SET verified=1,username=?,login=?,email=?,state=json_patch(state,?) WHERE id=? AND username=? AND email=?",
     )
     .run(
       username,
@@ -54,6 +67,7 @@ export async function DELETE(request: Request) {
   const sql = db();
   sql.exec("BEGIN IMMEDIATE");
   try {
+    sql.prepare("DELETE FROM email_codes WHERE scope=?").run(owner);
     sql.prepare("DELETE FROM materials WHERE owner=?").run(owner);
     sql.prepare("DELETE FROM sessions WHERE owner=?").run(owner);
     sql
@@ -75,7 +89,9 @@ export async function GET() {
   const { owner } = await session();
   if (!owner) return fail("Inicia sesión", 401);
   const user = db()
-    .prepare("SELECT id,username,email,state,version FROM users WHERE id=?")
+    .prepare(
+      "SELECT id,username,email,verified,state,version FROM users WHERE id=?",
+    )
     .get(owner)!;
   return Response.json(
     { ...user, state: JSON.parse(String(user.state)) },
