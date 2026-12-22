@@ -35,7 +35,7 @@ import {
 } from "./planner";
 import { chatModels, voiceModels as voices, selectModel } from "./models";
 import Studia from "./Studia";
-import { Context, library, ResourceLink, type Resource } from "./Context";
+import { MemoryPanel } from "./memory";
 
 const isTask = (entry: Entry) => entry.kind < 4;
 
@@ -173,13 +173,6 @@ function Dashboard({ user: initial }: { user: User }) {
 
   const [tab, setTab] = useState("home");
   const chat = tab === "chat";
-  const [resources, setResources] = useState<Resource[]>([]);
-  const [libraryError, setLibraryError] = useState(false);
-  useEffect(() => {
-    library(user.id)
-      .then(setResources)
-      .catch(() => setLibraryError(true));
-  }, []);
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     if (chat) return;
@@ -353,15 +346,6 @@ function Dashboard({ user: initial }: { user: User }) {
           <span>Studia</span>
         </button>
         <button
-          title="Contexto"
-          aria-label="Contexto"
-          aria-current={tab === "context" ? "page" : undefined}
-          onClick={() => setTab("context")}
-        >
-          <NotebookPen />
-          <span>Contexto</span>
-        </button>
-        <button
           title="Mi cuenta"
           aria-label="Mi cuenta"
           aria-current={tab === "account" ? "page" : undefined}
@@ -466,6 +450,7 @@ function Dashboard({ user: initial }: { user: User }) {
                 </p>
               </section>
             </div>
+            <MemoryPanel account={user.id} />
           </div>
         </main>
       )}
@@ -693,31 +678,6 @@ function Dashboard({ user: initial }: { user: User }) {
           </aside>
         </article>
       </main>
-      {tab === "context" &&
-        (libraryError ? (
-          <main>No se pudo abrir la biblioteca de este navegador.</main>
-        ) : (
-          <Context
-            account={user.id}
-            resources={resources}
-            onChange={(next, removed) => {
-              setResources(next);
-              if (removed)
-                setItems((old) =>
-                  old.map((e) =>
-                    e.resourceIds?.includes(removed)
-                      ? {
-                          ...e,
-                          resourceIds: e.resourceIds.filter(
-                            (id) => id !== removed,
-                          ),
-                        }
-                      : e,
-                  ),
-                );
-            }}
-          />
-        ))}
       <Studia
         user={user}
         subjects={subjects}
@@ -725,7 +685,6 @@ function Dashboard({ user: initial }: { user: User }) {
         setHistory={setHistory}
         course={course}
         age={age}
-        resources={resources}
         items={items}
         update={setItems}
         open={chat}
@@ -928,39 +887,6 @@ function Dashboard({ user: initial }: { user: User }) {
                     }
                   />
                 </label>
-                <details
-                  className="attachments"
-                  open={!!draft.resourceIds?.length}
-                >
-                  <summary>
-                    Enlazar contexto ({draft.resourceIds?.length || 0})
-                  </summary>
-                  {!resources.length && (
-                    <p>Añade una nota o archivo en Contexto.</p>
-                  )}
-                  {resources.map((r) => (
-                    <div key={r.id}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={draft.resourceIds?.includes(r.id) || false}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              resourceIds: e.target.checked
-                                ? [...(draft.resourceIds || []), r.id]
-                                : draft.resourceIds?.filter(
-                                    (id) => id !== r.id,
-                                  ),
-                            })
-                          }
-                        />
-                        {r.title}
-                      </label>
-                      <ResourceLink item={r} />
-                    </div>
-                  ))}
-                </details>
               </>
             )}
             <button className="primary">Guardar</button>

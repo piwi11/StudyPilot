@@ -473,16 +473,14 @@ export function Profile({
         </dialog>
         <details className="account-delete">
           <summary>Eliminar mi cuenta</summary>
-          <p>
-            Se borrarán tus eventos, asignaturas, conversaciones y materiales.
-          </p>
+          <p>Se borrarán tus eventos, asignaturas, conversaciones y apuntes.</p>
           <button
             onClick={async () => {
               if (
                 !confirm(
                   "¿Borrar definitivamente el perfil de " +
                     user.username +
-                    "? Se eliminarán las asignaturas, los eventos, el historial de Studia y todos los archivos y notas de Contexto. No se puede deshacer.",
+                    "? Se eliminarán las asignaturas, los eventos, el historial de Studia y los apuntes y los archivos anteriores. No se puede deshacer.",
                 )
               )
                 return;

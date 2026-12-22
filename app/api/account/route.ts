@@ -1,4 +1,5 @@
 import { authenticate, db, fail, local, session } from "../../server";
+import { deleteMemory } from "../../memory-store";
 export const POST = authenticate;
 export async function PATCH(request: Request) {
   const { owner } = await session();
@@ -61,6 +62,7 @@ export async function DELETE(request: Request) {
       )
       .run(owner, owner);
     sql.prepare("DELETE FROM users WHERE id=?").run(owner);
+    deleteMemory(owner);
     sql.exec("COMMIT");
   } catch {
     sql.exec("ROLLBACK");
@@ -89,6 +91,7 @@ export async function PUT(request: Request) {
   delete state.age;
   delete state.course;
   delete state.bio;
+  delete state.notes;
   const result = db()
     .prepare(
       "UPDATE users SET state=json_patch(state,?),version=version+1 WHERE id=? AND version=?",

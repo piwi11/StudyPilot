@@ -3,13 +3,14 @@ import { mkdirSync } from "node:fs";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import path from "node:path";
+export const dataDir = path.resolve(
+  ".studypilot",
+  process.env.STUDYPILOT_TEST_DB === "1" ? "tests" : "data",
+);
 let connection: DatabaseSync | undefined;
 export function db() {
   if (connection) return connection;
-  const dir = path.resolve(
-    ".studypilot",
-    process.env.STUDYPILOT_TEST_DB === "1" ? "tests" : "data",
-  );
+  const dir = dataDir;
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const sql = new DatabaseSync(path.join(dir, "planner.sqlite"));
   sql.exec(`PRAGMA busy_timeout=5000;

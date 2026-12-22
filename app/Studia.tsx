@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { Mic, Send, Check, Sparkles, Trash2, X } from "lucide-react";
 import { reviewSchedule, key, type Entry } from "./planner";
 import { applyAction } from "./actions";
-import type { Resource } from "./Context";
+import { RichText } from "./Markdown";
 import type { Subject, User, Turn } from "./Account";
 import { evaluate } from "./signals";
 export default function Studia({
@@ -14,7 +14,6 @@ export default function Studia({
   setHistory,
   course,
   age,
-  resources,
   items,
   update,
   open,
@@ -27,7 +26,6 @@ export default function Studia({
   setHistory: React.Dispatch<React.SetStateAction<Turn[]>>;
   course: string;
   age: string;
-  resources: Resource[];
   items: Entry[];
   update: (entries: Entry[]) => void;
   open: boolean;
@@ -52,11 +50,9 @@ export default function Studia({
   const phrases =
     phase === "chat"
       ? ["Pensando…", "Preparando la respuesta…", "Un momento más…"]
-      : phase === "context"
-        ? ["Consultando tus materiales…", "Revisando el contenido…"]
-        : phase === "voice"
-          ? ["Transcribiendo…", "Pasando tu voz a texto…"]
-          : ["Activando el micrófono…"];
+      : phase === "voice"
+        ? ["Transcribiendo…", "Pasando tu voz a texto…"]
+        : ["Activando el micrófono…"];
   const status = (
     <span className="thinking" role="status" key={step}>
       {phrases[step % phrases.length]}
@@ -172,7 +168,7 @@ export default function Studia({
   function resetChat() {
     if (
       !confirm(
-        "¿Borrar la conversación y su historial en tu cuenta? Los eventos del calendario se conservarán.",
+        "¿Borrar la conversación y su historial en tu cuenta? Los eventos y los apuntes se conservarán.",
       )
     )
       return;
@@ -198,17 +194,14 @@ export default function Studia({
         JSON.stringify({
           date: key(now),
           time: now.toTimeString().slice(0, 5),
-          items: before,
+          items: before.map(({ resourceIds, ...entry }) => entry),
           subjects,
           course,
           age,
-          library: resources.map(({ id, title, description, file }) => ({
-            id,
-            title,
-            description,
-            filename: file?.name,
+          recent: history.slice(-3).map((t) => ({
+            message: t.message.slice(-600),
+            reply: t.reply.slice(-900),
           })),
-          recent: history.slice(-6),
         }),
       );
       form.set("message", text);
@@ -217,47 +210,10 @@ export default function Studia({
         method: "POST",
         body: form,
       });
-      let data = await res.json();
+      const data = await res.json();
       if (!res.ok) {
         setError(data.error);
         return;
-      }
-      if (data.readIds?.length) {
-        const selected = resources.filter((r) => data.readIds.includes(r.id));
-        if (
-          !selected.length ||
-          selected.reduce(
-            (sum, r) => sum + (r.file?.size || 0) + r.body.length * 4,
-            0,
-          ) > 10500000
-        ) {
-          setError(
-            "No puedo consultar esos materiales juntos. Prueba con uno cada vez.",
-          );
-          return;
-        }
-        setPhase("context");
-        form.set("message", data.message);
-        form.set(
-          "materials",
-          JSON.stringify(selected.map(({ id, body }) => ({ id, body }))),
-        );
-        for (const resource of selected)
-          if (resource.file && resource.url) {
-            const download = await fetch(resource.url);
-            if (!download.ok) throw Error();
-            form.set(resource.id, await download.blob(), resource.file.name);
-          }
-        const response = await fetch("/api/studia", {
-          headers: { "x-account": user.id },
-          method: "POST",
-          body: form,
-        });
-        data = await response.json();
-        if (!response.ok) {
-          setError(data.error);
-          return;
-        }
       }
       if (data.actions.length) {
         if (before !== current.current) {
@@ -286,7 +242,12 @@ export default function Studia({
         update(after);
         setUndo({ before, after });
       }
-      save({ message: data.message, reply: data.reply });
+      save({
+        message: data.message,
+        reply:
+          data.reply +
+          (data.memoryStatus ? "\n\n*" + data.memoryStatus + "*" : ""),
+      });
       setText("");
     } catch {
       setError(
@@ -481,9 +442,7 @@ export default function Studia({
             placeholder={
               phase === "mic" ? "Activando micrófono…" : "Escribe a Studia…"
             }
-            value={
-              open && (phase === "chat" || phase === "context") ? "" : text
-            }
+            value={open && phase === "chat" ? "" : text}
             disabled={busy}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -521,10 +480,12 @@ export default function Studia({
               <Sparkles />
               Studia
             </h2>
-            <div className="last-reply" aria-live="polite">
-              {phase === "chat" || phase === "context"
-                ? status
-                : (reply ?? "¿Qué quieres organizar hoy?")}
+            <div className="last-reply" tabIndex={0} aria-live="polite">
+              {phase === "chat" ? (
+                status
+              ) : (
+                <RichText text={reply ?? "¿Qué quieres organizar hoy?"} />
+              )}
             </div>
             {controls}
           </>,
@@ -544,15 +505,15 @@ export default function Studia({
           <Sparkles />
           Studia
         </h2>
-        <section className="thread" aria-live="polite">
+        <section className="thread" tabIndex={0} aria-live="polite">
           {!history.length && <p>¿Qué quieres organizar o estudiar hoy?</p>}
           {history.map((turn, i) => (
             <div key={i}>
               {turn.message && <p className="question">{turn.message}</p>}
-              <p>{turn === latest ? reply : turn.reply}</p>
+              <RichText text={turn === latest ? (reply ?? "") : turn.reply} />
             </div>
           ))}
-          {(phase === "chat" || phase === "context") && (
+          {phase === "chat" && (
             <>
               <p className="question">{text}</p>
               <p>{status}</p>
@@ -562,8 +523,8 @@ export default function Studia({
         </section>
         {open && controls}
         <small>
-          OpenAI recibe el mensaje o audio, el calendario, el chat reciente, el
-          índice de Contexto y los materiales consultados.
+          OpenAI recibe el mensaje o audio, el calendario, las asignaturas, la
+          edad, el curso, los apuntes y hasta tres intercambios recientes.
         </small>
       </main>
     </>

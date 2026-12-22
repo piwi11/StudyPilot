@@ -8,7 +8,7 @@ export const chatModels = [
   {
     id: "gpt-6.1-terra",
     name: "GPT-6.1 Terra",
-    detail: "Para analizar imágenes, gráficos y exámenes escaneados.",
+    detail: "Para organizar tareas y redactar planes detallados.",
   },
   {
     id: "gpt-6.2-sol",

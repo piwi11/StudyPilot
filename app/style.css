@@ -738,7 +738,9 @@ main[hidden] {
   overflow: auto;
   scroll-behavior: auto;
 }
-.thread p {
+.thread > p,
+.thread .question,
+.thread .markdown {
   display: block;
   width: fit-content;
   max-width: 85%;
@@ -845,56 +847,12 @@ main[hidden] {
 .library header {
   margin-bottom: 4px;
 }
-.library input[type="search"] {
-  max-width: 500px;
-  background: #fffef9;
-  margin: 16px 0;
-  padding: 12px;
+.memory-panel {
+  margin-top: 20px;
+  background: #fff9dd;
 }
-.resources {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
-  gap: 18px;
-}
-.resources section {
-  min-width: 0;
-  background: #fff7d8;
-}
-.resources section:nth-child(even) {
-  background: #e8f1e5;
-}
-.resources h2 {
-  text-transform: none;
-}
-.resources .excerpt {
-  display: block;
-  white-space: pre-wrap;
-  max-height: 8em;
-  overflow: auto;
-}
-.resources button {
-  display: inline-flex;
-  margin-left: 10px;
-}
-.resources a,
-.attachments a {
-  color: #365849;
-}
-.attachments {
+.memory-panel > p {
   margin: 12px 0;
-  max-height: 180px;
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
-.attachments summary {
-  cursor: pointer;
-  font-weight: 800;
-}
-.attachments label {
-  margin: 8px 0 0;
-}
-.attachments a {
-  font-size: 13px;
 }
 .library dialog {
   width: min(480px, 94vw);
@@ -1258,4 +1216,98 @@ main[hidden] {
   .switches input:before {
     transition: transform 0.18s ease;
   }
+}
+
+.thread,
+#studia-widget .last-reply {
+  scrollbar-width: none;
+}
+.thread::-webkit-scrollbar,
+#studia-widget .last-reply::-webkit-scrollbar {
+  display: none;
+}
+.markdown,
+.thread .markdown {
+  white-space: normal;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.markdown :is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, table) {
+  display: block;
+  color: inherit;
+  margin: 0.55em 0;
+  letter-spacing: normal;
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  font:
+    800 1.1em Nunito,
+    sans-serif;
+  text-transform: none;
+}
+.markdown strong,
+#timer .markdown strong {
+  display: inline;
+  font:
+    800 1em Nunito,
+    sans-serif;
+  letter-spacing: normal;
+  margin: 0;
+}
+.markdown :is(ul, ol) {
+  padding-left: 1.5em;
+}
+.markdown blockquote {
+  border-left: 3px solid #9487ad;
+  padding-left: 0.8em;
+}
+.markdown :is(pre, .table-scroll) {
+  overflow: auto;
+  max-width: 100%;
+}
+.markdown code {
+  background: #463c5910;
+  border-radius: 4px;
+  padding: 0.1em 0.25em;
+}
+.markdown a,
+.memories a {
+  color: #34584a;
+  text-decoration: underline;
+}
+.markdown table {
+  display: table;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+.markdown :is(th, td) {
+  text-align: left;
+  border: 1px solid #73658655;
+  padding: 0.3em 0.55em;
+}
+.markdown th {
+  background: #ffffff55;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+.library .memories {
+  width: min(560px, 94vw);
+}
+.memories .row {
+  justify-content: space-between;
+  margin-top: 18px;
+}
+.memories .markdown {
+  padding: 16px;
+  background: #fff9dd;
+  border-radius: 12px;
+  margin: 16px 0;
+}
+.memories textarea {
+  resize: vertical;
+  cursor: text;
 }
