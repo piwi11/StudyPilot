@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     return fail("Studia solo está disponible en local.", 403);
   if (!process.env.OPENAI_API_KEY)
     return fail(
-      "Studia aún no está configurada. Añade OPENAI_API_KEY al archivo .env y reinicia el servidor.",
+      "Studia aún no está configurada. Añade OPENAI_API_KEY al archivo .env.local y reinicia el servidor.",
       503,
     );
   if (Number(request.headers.get("content-length")) > 25000000)

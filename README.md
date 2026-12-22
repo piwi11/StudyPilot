@@ -10,24 +10,51 @@ The responsive layout adapts the menu, calendar and chat to phones, tablets and 
 
 ## Run locally
 
-Use Node.js 24 and npm. From the repository root, install the locked dependencies and start the development server.
+Use Node.js 24 and npm. Run `npm ci` at the repository root.
 
-```sh
-npm ci
-npm run dev -- --hostname 127.0.0.1
-```
+### Configure email and Studia
 
-Before registering, configure SMTP in `.env.local` and restart the server. Existing accounts can still sign in without SMTP. Use the provider's SMTP credentials and keep them out of Git.
+Create a single file named `.env.local` beside `package.json`. Copy the example below and replace the placeholders. Git ignores both `.env.local` and `.env`. Keep credentials in `.env.local` only.
 
 ```dotenv
+OPENAI_API_KEY=your_openai_api_key
 SMTP_HOST=smtp.example.com
-SMTP_PORT=587
+SMTP_PORT=465
 SMTP_USER=studia@example.com
-SMTP_PASS=replace-with-app-password
+SMTP_PASS="your_smtp_password"
 SMTP_FROM="StudyPilot <studia@example.com>"
 ```
 
-Port 465 uses implicit TLS. Other ports require STARTTLS. The sender defaults to the SMTP username. Registration and email changes require a six-digit code. Codes expire after ten minutes or five incorrect guesses. Request a replacement after one minute. Existing users can verify their address in the profile.
+| Variable | What to enter |
+| --- | --- |
+| `OPENAI_API_KEY` | Server-side OpenAI project key for chat, dictation and personalized email requests. All local accounts share this key and usage is billed to its project. |
+| `SMTP_HOST` | Your provider's outgoing mail hostname, without a URL scheme or port. |
+| `SMTP_PORT` | Use `465` for implicit TLS or `587` for STARTTLS, according to your provider. The default is `587`. |
+| `SMTP_USER` | SMTP login, usually the full mailbox address. |
+| `SMTP_PASS` | SMTP password or provider-issued app password. Escape any literal dollar sign as `\# StudyPilot
+
+**Study smarter, stress less.**
+
+StudyPilot is a Spanish-language web app for planning study time. See deadlines and study sessions on one calendar, check off today's tasks, and reserve free time. **Studia**, the built-in assistant, can turn a typed or dictated request into several calendar changes at once.
+
+The responsive layout adapts the menu, calendar and chat to phones, tablets and desktops.
+
+**Status** · Working local prototype. The planner runs without an OpenAI API key. Studia chat and dictation require one.
+
+## Run locally
+
+. |
+| `SMTP_FROM` | Optional display name and authorized sender address. Defaults to `SMTP_USER`. |
+
+SMTP is required for registration, email verification, password recovery and email reminders. Existing users can sign in without SMTP. Verification codes expire after ten minutes or five incorrect guesses. Wait one minute before requesting a replacement. Existing users can verify their address in **Mi cuenta**.
+
+### Start the server
+
+Run the following command and restart the server whenever you edit `.env.local`.
+
+```sh
+npm run dev -- --hostname 127.0.0.1
+```
 
 Open [StudyPilot](http://127.0.0.1:3000), select **Crear una cuenta**, and register with a username, email and password of at least 10 characters. You can sign in with either your username or your email.
 
@@ -39,16 +66,6 @@ npm start -- --hostname 127.0.0.1
 ```
 
 Keep the server on loopback. This version uses local storage on the server and checks for local origins on write requests.
-
-### Enable Studia
-
-Set `OPENAI_API_KEY` in a file named `.env` at the repository root, then restart the server.
-
-```dotenv
-OPENAI_API_KEY=your_api_key_here
-```
-
-All local accounts use the same server-side key. API usage is billed to its OpenAI project. Keep the key out of client code and Git.
 
 ## Plan your first week
 
@@ -136,5 +153,4 @@ The following features are planned or under consideration.
 
 - **Academic results** — Record grades and grading scales by subject, review extracted report card data before saving it, and adapt revision suggestions to results and student feedback.
 - **Planning** — Add recurring activities, travel time, weekly availability and a persistent history of calendar changes.
-- **Accounts and notifications** — Add background processing.
 - **Personalization** — Explore more interface languages, dashboard layouts and additional SP tools.
