@@ -4,6 +4,8 @@
 
 StudyPilot is a Spanish-language web app for planning study time. See deadlines and study sessions on one calendar, check off today's tasks, and reserve free time. **Studia**, the built-in assistant, can turn a typed or dictated request into several calendar changes at once.
 
+The responsive layout adapts the menu, calendar and chat to phones, tablets and desktops.
+
 **Status** · Working local prototype. The planner runs without an OpenAI API key. Studia chat and dictation require one.
 
 ## Run locally
