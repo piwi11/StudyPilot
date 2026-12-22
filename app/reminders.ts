@@ -49,7 +49,9 @@ export async function sendStudiaEmail(
         ". El servidor de StudyPilot debe estar encendido para enviarlo a tiempo.",
     );
   }
-  const error = await deliver(String(user.email), subject, body);
+  const error = await deliver(String(user.email), subject, body, {
+    name: "Studia",
+  });
   return error
     ? fail(error, 503)
     : success("Te he enviado «" + subject + "» a tu correo verificado.");
@@ -75,6 +77,7 @@ export async function flushReminders() {
       String(row.email),
       String(row.subject),
       String(row.body),
+      { name: "Studia" },
     );
     if (error && Number(row.attempts) < 3) return;
     if (error) console.error("Scheduled email failed after three attempts.");

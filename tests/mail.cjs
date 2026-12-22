@@ -17,6 +17,10 @@ const jar = {
   },
 };
 require("next/headers").cookies = async () => jar;
+const preview = require("nodemailer").createTransport({
+  streamTransport: true,
+  buffer: true,
+});
 require("nodemailer").createTransport = () => ({
   sendMail: async (message) => inbox.push(message),
 });
@@ -31,6 +35,11 @@ require.extensions[".ts"] = (module, file) =>
     }).outputText,
     file,
   );
+fs.cpSync(
+  path.join(original, "app", "mail-icons"),
+  path.join(temp, "app", "mail-icons"),
+  { recursive: true },
+);
 process.chdir(temp);
 const account = require("../app/api/account/route.ts");
 const mail = require("../app/api/mail/route.ts");
@@ -154,6 +163,17 @@ async function test() {
   assert.equal(inbox.length, 5);
   assert.equal((await reset()).status, 200);
   assert.equal(inbox.length, 6);
+  for (const [index, mail] of inbox.entries()) {
+    const studia = index >= 2 && index <= 4;
+    assert.equal(mail.html.includes("Enviado por Studia"), studia);
+    assert.equal(mail.html.includes("✈"), false);
+    const mime = (await preview.sendMail(mail)).message.toString();
+    assert.match(mime, /Content-ID: <studypilot@studypilot.local>/i);
+    assert.equal(/Content-ID: <studia@studypilot.local>/i.test(mime), studia);
+    assert.equal(mail.attachments.length, studia ? 2 : 1);
+    for (const image of mail.attachments)
+      assert.ok(mail.html.includes("cid:" + image.cid));
+  }
   const pin = code();
   assert.equal((await reset(pin, "short")).status, 400);
   assert.equal(

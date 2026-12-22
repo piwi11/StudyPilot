@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     String(user.email),
     "Recordatorio de Studia",
     input.reply,
+    { name: "Studia" },
   );
   if (error) {
     sql

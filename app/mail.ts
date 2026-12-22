@@ -1,3 +1,4 @@
+import path from "node:path";
 import nodemailer from "nodemailer";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
@@ -18,7 +19,9 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;");
 }
 
-function emailHtml(subject: string, text: string, pin?: string) {
+type Sender = { name: "StudyPilot"; pin: string } | { name: "Studia" };
+function emailHtml(subject: string, text: string, sender: Sender) {
+  const pin = sender.name === "StudyPilot" ? sender.pin : undefined;
   const title = escapeHtml(subject.replace(" · StudyPilot", ""));
   const sections = text
     .split("\n\n")
@@ -33,8 +36,8 @@ function emailHtml(subject: string, text: string, pin?: string) {
  <body style="margin:0;background-color:#faf6eb;background-image:linear-gradient(#aa937014 1px,transparent 1px),linear-gradient(90deg,#aa937014 1px,transparent 1px);background-size:24px 24px;font:16px/1.6 Nunito,'Trebuchet MS',sans-serif;color:#393731">
  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:28px 12px">
  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fffef9;border:1px solid #dedacc;border-radius:18px;text-align:left">
- <tr><td style="background:#344f43;color:#fffcf5;padding:18px 24px;border-radius:18px 18px 0 0;font:700 29px Caveat,'Segoe Print',cursive"><strong><span style="color:#c6dace">✈</span>&#160; StudyPilot</strong></td></tr>
- <tr><td style="padding:26px 24px"><h1 style="font-size:24px;line-height:1.3;margin:0;color:#393731">${title}</h1>${sections}</td></tr>
+ <tr><td style="background:#344f43;color:#fffcf5;padding:18px 24px;border-radius:18px 18px 0 0;font:700 29px Caveat,'Segoe Print',cursive"><strong><img src="cid:studypilot@studypilot.local" width="32" height="32" alt="" style="vertical-align:middle;border:0;margin-right:6px"> StudyPilot</strong></td></tr>
+ <tr><td style="padding:26px 24px"><h1 style="font-size:24px;line-height:1.3;margin:0;color:#393731">${title}</h1>${sender.name === "Studia" ? '<div style="font:600 13px Nunito,Arial,sans-serif;color:#645e55;margin-top:8px"><img src="cid:studia@studypilot.local" width="18" height="18" alt="" style="vertical-align:middle;border:0;margin-right:5px"> Enviado por Studia</div>' : ""}${sections}</td></tr>
  <tr><td style="padding:18px 24px;border-top:1px solid #dedacc;font-size:13px;color:#645e55">StudyPilot · Mensaje automático. No respondas a este correo.</td></tr>
  </table></td></tr></table></body></html>`;
 }
@@ -43,7 +46,7 @@ export async function deliver(
   to: string,
   subject: string,
   text: string,
-  pin?: string,
+  sender: Sender,
 ) {
   const {
     SMTP_HOST: host,
@@ -70,7 +73,17 @@ export async function deliver(
       to: { name: "", address: to },
       subject,
       text,
-      html: emailHtml(subject, text, pin),
+      html: emailHtml(subject, text, sender),
+      attachments: (sender.name === "Studia"
+        ? ["studypilot", "studia"]
+        : ["studypilot"]
+      ).map((name) => ({
+        filename: name + ".png",
+        path: path.join(process.cwd(), "app", "mail-icons", name + ".png"),
+        cid: name + "@studypilot.local",
+        contentType: "image/png",
+        contentDisposition: "inline" as const,
+      })),
     });
   } catch {
     return "No se pudo enviar el correo. Inténtalo más tarde.";
@@ -113,7 +126,7 @@ export async function verifyEmail(
         ? "Restablece tu contraseña de StudyPilot"
         : "Verifica tu correo de StudyPilot",
       `Tu código ${scope.startsWith("reset:") ? "para cambiar tu contraseña" : "de verificación"} es ${pin}. Caduca en 10 minutos.\n\nNo compartas este código. Si no lo has solicitado, ignora este mensaje.`,
-      pin,
+      { name: "StudyPilot", pin },
     );
     if (error) {
       sql.prepare("DELETE FROM email_codes WHERE id=?").run(id);
