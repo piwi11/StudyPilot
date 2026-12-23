@@ -13,6 +13,8 @@ require.extensions[".ts"] = (module, path) =>
     path,
   );
 const { suggest } = require("../app/copilot.ts");
+const { gradeInsights } = require("../app/gradeInsights.ts");
+const { suggestions } = require("../app/studiaSuggestions.ts");
 const { evaluate } = require("../app/signals.ts");
 const now = new Date("2026-05-04T15:00");
 const exam = {
@@ -39,6 +41,104 @@ const missed = {
   id: "review",
   sourceId: "exam",
 };
+test("Studia suggests three editable prompts without grades and rotates locally", () => {
+  const first = suggestions(now, [], undefined, [], 0);
+  const more = suggestions(now, [], undefined, [], 1);
+  assert.equal(new Set([...first, ...more].map((s) => s.prompt)).size, 6);
+  assert.equal(first.length, 3);
+  assert.notEqual(
+    suggestions(new Date("2026-05-04T22:00"), [], undefined, [], 0)[0].label,
+    first[0].label,
+  );
+  assert.match(
+    suggestions(now, [{ ...rest, allDay: true }], undefined, [], 0)[0].prompt,
+    /reservado/,
+  );
+  assert.equal(
+    suggestions(now, [exam], undefined, [], 0)[1].label,
+    "Próximo examen",
+  );
+  assert.deepEqual(
+    suggestions(now, [{ ...exam, done: true }], undefined, [], 0),
+    first,
+  );
+});
+test("follow-ups use current context and skip duplicates or invalid labels", () => {
+  const follow = { label: "Más ejemplos", prompt: "¿Me das otro ejemplo?" };
+  const options = suggestions(
+    now,
+    [],
+    { count: 3, reviewSubjects: ["p"] },
+    [follow, follow, { label: "", prompt: "" }],
+    0,
+  );
+  assert.deepEqual(options[0], follow);
+  assert.equal(new Set(options.map((s) => s.label)).size, 3);
+  assert.equal(options[2].label, "Qué reforzar");
+});
+test("analytics summarizes grades without exposing descriptions or event IDs", () => {
+  const subjects = [{ id: "p", name: "Physics" }];
+  const grades = [0, 8, 7, 4, 6, 5].map((score, i) => ({
+    score,
+    subjectId: "p",
+    subject: "Old name",
+    description: "private",
+    eventId: "private",
+    kind: i ? "Quiz" : "Exam",
+    date: i ? "2026-04-0" + i : "2025-12-01",
+    weight: [25, 50][i],
+  }));
+  const result = gradeInsights(grades, subjects, "2026-05-04");
+  assert.equal(result.mean, 5);
+  assert.equal(result.count, 6);
+  assert.equal(result.terms.length, 2);
+  assert.equal(result.types.find((t) => t.name === "Exam").mean, 0);
+  const physics = result.bySubject[0];
+  assert.equal(physics.name, "Physics");
+  assert.equal(physics.weightPercent, 75);
+  assert.equal(physics.weightedMean, 5.33);
+  assert.deepEqual(
+    physics.latest.map((g) => g.score),
+    [5, 6, 4, 7, 8],
+  );
+  assert.deepEqual(result.reviewSubjects, ["p"]);
+  assert.ok(!JSON.stringify(result).includes("private"));
+  grades[0].weight = 60;
+  assert.equal(
+    gradeInsights(grades, subjects, "2026-05-04").bySubject[0].weightedMean,
+    undefined,
+  );
+  for (const date of ["2026-09-01", "2026-01-01", "2025-10-01"]) {
+    assert.deepEqual(gradeInsights(grades, subjects, date).reviewSubjects, []);
+  }
+  assert.equal(gradeInsights([], subjects, "2026-05-04").count, 0);
+});
+test("grade preferences favor close deadlines, preserving urgent work and light mode", () => {
+  const other = { ...exam, id: "other", subjectId: "o", time: "14:00" };
+  const physics = { ...exam, subjectId: "p" };
+  const profile = { reviewSubjects: ["p"] };
+  const events = [other, physics];
+  assert.equal(suggest(events, now, {})[0].entry.sourceId, "other");
+  const first = suggest(events, now, profile)[0];
+  assert.equal(first.entry.sourceId, "exam");
+  assert.match(first.reason, /últimas notas/);
+  assert.equal(
+    suggest(events, now, profile, 90, true)[0].entry.sourceId,
+    "other",
+  );
+  assert.equal(
+    suggest(
+      [{ ...other, date: "2026-05-04", time: "17:00" }, physics],
+      now,
+      profile,
+    )[0].entry.sourceId,
+    "other",
+  );
+  assert.deepEqual(
+    suggest([...events, { ...rest, allDay: true }], now, profile),
+    [],
+  );
+});
 test("protect breaks and respect the available time", () => {
   assert.equal(suggest([exam, rest], now, {})[0].entry.duration, 20);
   assert.equal(suggest([exam, { ...rest, allDay: true }], now, {}).length, 0);

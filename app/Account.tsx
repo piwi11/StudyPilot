@@ -19,12 +19,16 @@ export type Subject = {
   language: string;
 };
 export type Turn = {
+  usedAnalytics?: boolean;
   message: string;
   reply: string;
   signal?: string;
   sentAt?: number;
 };
 export type State = {
+  studiaAnalytics?: boolean;
+  dismissedGradeEvents?: string[];
+  grades?: import("./Analytics").Grade[];
   academic?: import("./copilot").AcademicProfile;
   noticeHours?: number;
   chatModel: string;

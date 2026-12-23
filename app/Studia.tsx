@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Mic, Send, Check, Sparkles, Trash2, X } from "lucide-react";
+import { Mic, Send, Check, Sparkles, Trash2, X, RefreshCw } from "lucide-react";
+import { suggestions, type Suggestion } from "./studiaSuggestions";
 import { categories, reviewSchedule, key, type Entry } from "./planner";
 import { applyAction } from "./actions";
 import { RichText } from "./Markdown";
@@ -17,6 +18,8 @@ async function sendEmail(owner: string, payload: object) {
   if (!response.ok) throw new Error((await response.json()).error);
 }
 export default function Studia({
+  now,
+  analytics,
   user,
   subjects,
   history,
@@ -32,6 +35,8 @@ export default function Studia({
   noticeHours,
 }: {
   user: User;
+  now: Date;
+  analytics?: ReturnType<typeof import("./gradeInsights").gradeInsights>;
   subjects: Subject[];
   history: Turn[];
   setHistory: React.Dispatch<React.SetStateAction<Turn[]>>;
@@ -72,6 +77,19 @@ export default function Studia({
     </span>
   );
   const latest = history.at(-1);
+  const [page, setPage] = useState(0);
+  const [followUps, setFollowUps] = useState<{
+    turn: Turn;
+    created: number;
+    options: Suggestion[];
+  }>();
+  const currentOptions =
+    followUps &&
+    followUps.turn === latest &&
+    (!latest.usedAnalytics || analytics) &&
+    now.getTime() - followUps.created < 45 * 60_000
+      ? followUps.options
+      : [];
   const reply = latest === typed?.turn ? typed?.shown : latest?.reply;
   useEffect(() => {
     if (!typed || typed.turn !== latest) return;
@@ -112,7 +130,13 @@ export default function Studia({
   useEffect(() => {
     if (open) bottom.current?.scrollIntoView({ block: "nearest" });
   }, [history, open, busy, reply]);
-  function save(turn: Turn) {
+  function save(turn: Turn, options?: Suggestion[]) {
+    setPage(0);
+    setFollowUps(
+      Array.isArray(options)
+        ? { turn, created: Date.now(), options: options.slice(0, 3) }
+        : undefined,
+    );
     if (
       turn.message &&
       turn.message !== "Deshacer" &&
@@ -197,6 +221,8 @@ export default function Studia({
       return;
     try {
       setHistory([]);
+      setFollowUps(undefined);
+      setPage(0);
       setText("");
       setClip(undefined);
       setUndo(undefined);
@@ -221,6 +247,7 @@ export default function Studia({
             entry.kind === 5 ? { ...entry, title: categories[5] } : entry,
           ),
           subjects,
+          analytics,
           academic: {
             ...academic,
             estimatedMinutes:
@@ -230,10 +257,13 @@ export default function Studia({
           },
           course,
           age,
-          recent: history.slice(-3).map((t) => ({
-            message: t.message.slice(-600),
-            reply: t.reply.slice(-900),
-          })),
+          recent: history
+            .slice(-3)
+            .filter((t) => analytics || !t.usedAnalytics)
+            .map((t) => ({
+              message: t.message.slice(-600),
+              reply: t.reply.slice(-900),
+            })),
         }),
       );
       form.set("message", text);
@@ -275,12 +305,16 @@ export default function Studia({
         update(after);
         setUndo({ before, after });
       }
-      save({
-        message: data.message,
-        reply:
-          data.reply +
-          (data.memoryStatus ? "\n\n*" + data.memoryStatus + "*" : ""),
-      });
+      save(
+        {
+          usedAnalytics: !!analytics,
+          message: data.message,
+          reply:
+            data.reply +
+            (data.memoryStatus ? "\n\n*" + data.memoryStatus + "*" : ""),
+        },
+        data.suggestions,
+      );
       setText("");
     } catch {
       setError(
@@ -469,6 +503,7 @@ export default function Studia({
         >
           {mic}
           <textarea
+            ref={input}
             rows={1}
             maxLength={8000}
             aria-label="Mensaje"
@@ -554,11 +589,38 @@ export default function Studia({
           )}
           <div ref={bottom} />
         </section>
+        {open && !busy && !recording && !clip && !text && (
+          <div className="row chat-prompts">
+            {suggestions(now, items, analytics, currentOptions, page).map(
+              ({ label, prompt }) => (
+                <button
+                  key={label}
+                  title={prompt}
+                  onClick={() => {
+                    setText(prompt);
+                    input.current?.focus();
+                  }}
+                >
+                  {label}
+                </button>
+              ),
+            )}
+            <button
+              title="Otras sugerencias"
+              aria-label="Otras sugerencias"
+              onClick={() => setPage((value) => value + 1)}
+            >
+              <RefreshCw size={16} />
+            </button>
+          </div>
+        )}
         {open && controls}
         <small>
           OpenAI recibe el mensaje o audio, el calendario, las asignaturas, la
           edad, el curso, las preferencias, los apuntes y hasta tres
           intercambios recientes.
+          {analytics &&
+            " Analytics activo: también se incluyen medias y notas recientes."}
         </small>
       </main>
     </>

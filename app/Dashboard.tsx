@@ -1,7 +1,9 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
+import { gradeInsights } from "./gradeInsights";
 import {
   Send,
+  ChartColumn,
   PanelLeftClose,
   PanelLeftOpen,
   Clock,
@@ -36,6 +38,8 @@ import {
 import { chatModels, voiceModels as voices, selectModel } from "./models";
 import { Copilot } from "./DailyPlan";
 import Studia from "./Studia";
+import Analytics from "./Analytics";
+import { matchGrades } from "./gradeMatches";
 import { MemoryPanel } from "./memory";
 
 const isTask = (entry: Entry) => entry.kind < 4;
@@ -166,6 +170,13 @@ function Dashboard({ user: initial }: { user: User }) {
     selectModel(voices, user.state.voiceModel),
   );
   const [subjects, setSubjects] = useState(user.state.subjects || []);
+  const [grades, setGrades] = useState(user.state.grades || []);
+  const [studiaAnalytics, setStudiaAnalytics] = useState(
+    user.state.studiaAnalytics ?? false,
+  );
+  const [dismissedGradeEvents, setDismissedGradeEvents] = useState(
+    user.state.dismissedGradeEvents || [],
+  );
   const [history, setHistory] = useState(user.state.history || []);
   const { age = "", course = "" } = user.state;
   const [widget, setWidget] = useState<HTMLElement | null>(null);
@@ -189,6 +200,7 @@ function Dashboard({ user: initial }: { user: User }) {
   const [phrase, setPhrase] = useState(0);
 
   const [tab, setTab] = useState("home");
+  const [gradeEvent, setGradeEvent] = useState<Entry>();
   const chat = tab === "chat";
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
@@ -209,6 +221,12 @@ function Dashboard({ user: initial }: { user: User }) {
     return () => clearInterval(id);
   }, [chat]);
   const [today, setToday] = useState(() => new Date());
+  const localDay = key(today);
+  const insights = useMemo(
+    () =>
+      studiaAnalytics ? gradeInsights(grades, subjects, localDay) : undefined,
+    [studiaAnalytics, grades, subjects, localDay],
+  );
   useEffect(() => {
     try {
       setCollapsed(localStorage.getItem(user.id + "-compact-menu") === "true");
@@ -230,6 +248,9 @@ function Dashboard({ user: initial }: { user: User }) {
     [hidden, setHidden] = useState<string[]>(user.state.hidden || []);
   const modal = useRef<HTMLDialogElement>(null);
   const { warning, logout } = useSave(user, {
+    studiaAnalytics,
+    dismissedGradeEvents,
+    grades,
     chatModel,
     voiceModel,
     items,
@@ -259,6 +280,28 @@ function Dashboard({ user: initial }: { user: User }) {
     (a.date + a.time).localeCompare(b.date + b.time),
   );
   const day = ordered.filter((e) => occurs(e, selected));
+  const gradeMatches = matchGrades(
+    ordered.filter((e) => e.kind === 0 || e.kind === 1),
+    grades,
+    subjects,
+    categories,
+  );
+  const assessments = ordered.filter(
+    (e) => (e.kind === 0 || e.kind === 1) && (e.done || e.date <= key(today)),
+  );
+  const ungraded = assessments.filter((e) => !gradeMatches.has(e.id)).reverse();
+  const reminders = ungraded.filter(
+    (e) =>
+      !dismissedGradeEvents.includes(e.id) &&
+      (e.done ||
+        e.date < key(today) ||
+        e.time <= today.toTimeString().slice(0, 5)),
+  );
+  function openGrade(e: Entry) {
+    setGradeEvent(e);
+    setTab("analytics");
+    window.scrollTo(0, 0);
+  }
   const tasks = day.filter(isTask);
   const todayTasks = ordered.filter((e) => isTask(e) && e.date === key(today));
   const nextTask = todayTasks.find((e) => !e.done);
@@ -323,6 +366,7 @@ function Dashboard({ user: initial }: { user: User }) {
     studia: "Studia",
     copilot: "¿Qué estudio ahora?",
     plan: "Plan del día",
+    gradeReminders: "Notas pendientes",
     timer: "Pomodoro",
     deadlines: "Próximas entregas",
   };
@@ -374,6 +418,18 @@ function Dashboard({ user: initial }: { user: User }) {
           <span>Studia</span>
         </button>
         <button
+          title="Analytics"
+          aria-label="Analytics"
+          aria-current={tab === "analytics" ? "page" : undefined}
+          onClick={() => {
+            setGradeEvent(undefined);
+            setTab("analytics");
+          }}
+        >
+          <ChartColumn />
+          <span>Analytics</span>
+        </button>
+        <button
           title="Mi cuenta"
           aria-label="Mi cuenta"
           aria-current={tab === "account" ? "page" : undefined}
@@ -393,6 +449,17 @@ function Dashboard({ user: initial }: { user: User }) {
           <span>Ajustes</span>
         </button>
       </nav>
+      {tab === "analytics" && (
+        <Analytics
+          openStudia={studiaAnalytics ? () => setTab("chat") : undefined}
+          subjects={subjects}
+          grades={grades}
+          change={setGrades}
+          pending={ungraded}
+          initialGrade={gradeEvent && gradeMatches.get(gradeEvent.id)}
+          initialEvent={gradeEvent}
+        />
+      )}
       {tab === "settings" && (
         <main className="library preferences">
           <div className="account-wrap">
@@ -425,6 +492,11 @@ function Dashboard({ user: initial }: { user: User }) {
                     </label>
                   ))}
                 </div>
+                {dismissedGradeEvents.length > 0 && (
+                  <button onClick={() => setDismissedGradeEvents([])}>
+                    <RotateCcw /> Recuperar avisos de notas ocultos
+                  </button>
+                )}
               </section>
               <section>
                 <h2>
@@ -474,34 +546,51 @@ function Dashboard({ user: initial }: { user: User }) {
                       ? "en Studia y por correo"
                       : "(verifica tu correo en Mi cuenta para recibirlos también allí)"}
                   </label>
-                </div>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={adaptive}
-                    onChange={(event) => setAdaptive(event.target.checked)}
-                  />{" "}
-                  Adaptar las sugerencias a mis sesiones completadas
-                </label>
-                {proactive && (
+                  <p>
+                    Avisos de exámenes, entregas, sesiones pendientes, días
+                    cargados y conflictos de horario mientras usas StudyPilot.
+                  </p>
+                  {proactive && (
+                    <label className="notice-interval">
+                      Tiempo mínimo entre avisos
+                      <select
+                        value={noticeHours}
+                        onChange={(e) => setNoticeHours(Number(e.target.value))}
+                      >
+                        {[1, 3, 6, 12, 24].map((h) => (
+                          <option key={h} value={h}>
+                            {h} h
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <label>
-                    Tiempo mínimo entre avisos
-                    <select
-                      value={noticeHours}
-                      onChange={(e) => setNoticeHours(Number(e.target.value))}
-                    >
-                      {[1, 3, 6, 12, 24].map((h) => (
-                        <option key={h} value={h}>
-                          {h} h
-                        </option>
-                      ))}
-                    </select>
+                    <input
+                      type="checkbox"
+                      checked={adaptive}
+                      onChange={(event) => setAdaptive(event.target.checked)}
+                    />
+                    Personalizar mi plan según mis hábitos de estudio
                   </label>
-                )}
-                <p>
-                  Avisos de exámenes, entregas, sesiones pendientes, días
-                  cargados y conflictos de horario mientras usas StudyPilot.
-                </p>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={studiaAnalytics}
+                      aria-describedby="analytics-sharing"
+                      onChange={(event) =>
+                        setStudiaAnalytics(event.target.checked)
+                      }
+                    />
+                    Usar Analytics en Studia y en mi plan diario
+                  </label>
+                  <p id="analytics-sharing">
+                    Al enviar mensajes, OpenAI recibirá las medias, los tipos de
+                    evaluación y las últimas cinco notas por asignatura con
+                    fecha y peso, sin descripciones. Las respuestas se guardan
+                    en el historial.
+                  </p>
+                </div>
               </section>
             </div>
             <MemoryPanel account={user.id} />
@@ -660,7 +749,10 @@ function Dashboard({ user: initial }: { user: User }) {
               <Copilot
                 items={items}
                 now={today}
-                profile={academic}
+                profile={{
+                  ...academic,
+                  reviewSubjects: insights?.reviewSubjects,
+                }}
                 save={(next) => {
                   setItems(next);
                   setDate(today);
@@ -719,6 +811,17 @@ function Dashboard({ user: initial }: { user: User }) {
                         <span>{e.title}</span>
                       </button>
                       <small>{scheduleLabel(e)}</small>
+                      {assessments.includes(e) && (
+                        <button
+                          className="grade-link"
+                          aria-label={"Nota de " + e.title}
+                          onClick={() => openGrade(e)}
+                        >
+                          {gradeMatches
+                            .get(e.id)
+                            ?.score?.toLocaleString("es-ES") ?? "+ Nota"}
+                        </button>
+                      )}
                     </div>
                   ))}
                 </>
@@ -726,6 +829,50 @@ function Dashboard({ user: initial }: { user: User }) {
                 <p>Sin actividades para este día.</p>
               )}
             </section>
+            {reminders.length > 0 && !hidden.includes("gradeReminders") && (
+              <section id="grade-reminders">
+                <h2>
+                  <ChartColumn /> Notas pendientes{" "}
+                  <small>{reminders.length}</small>
+                </h2>
+                {reminders.map((e) => {
+                  const subject = subjects.find((s) => s.id === e.subjectId);
+                  return (
+                    <div className="grade-reminder" key={e.id}>
+                      <div>
+                        <strong>{e.title}</strong>
+                        <small>
+                          {subject?.short ||
+                            subject?.name ||
+                            categories[e.kind]}{" "}
+                          ·{" "}
+                          {new Date(e.date + "T12:00").toLocaleDateString(
+                            "es-ES",
+                            { day: "numeric", month: "short", year: "numeric" },
+                          )}
+                        </small>
+                      </div>
+                      <button
+                        className="grade-link"
+                        aria-label={"Añadir nota de " + e.title}
+                        onClick={() => openGrade(e)}
+                      >
+                        + Nota
+                      </button>
+                      <button
+                        title="Quitar del widget"
+                        aria-label={"Quitar del widget: " + e.title}
+                        onClick={() =>
+                          setDismissedGradeEvents((ids) => [...ids, e.id])
+                        }
+                      >
+                        <X />
+                      </button>
+                    </div>
+                  );
+                })}
+              </section>
+            )}
             <div hidden={hidden.includes("timer")}>
               <Focus account={user.id} />
             </div>
@@ -745,6 +892,8 @@ function Dashboard({ user: initial }: { user: User }) {
         </article>
       </main>
       <Studia
+        now={today}
+        analytics={insights}
         user={user}
         subjects={subjects}
         history={history}

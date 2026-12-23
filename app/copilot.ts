@@ -1,6 +1,7 @@
 import { key, shift, occurs, type Entry } from "./planner";
 
 export type AcademicProfile = {
+  reviewSubjects?: string[];
   priorities?: string[];
   goal?: string;
   difficulty?: string;
@@ -125,17 +126,22 @@ export function suggest(
                 s.date >= recent &&
                 s.date <= today,
             ).length;
+      const review =
+        !light &&
+        !!e.subjectId &&
+        profile.reviewSubjects?.includes(e.subjectId);
       const score =
+        (review ? -6 : 0) +
         (e.kind === 3 ? 30 : due / 3600000) +
         (priority ? (light ? 16 : -18) : 0) +
         (light && e.kind === 2 ? -24 : 0) +
         count * 6;
-      return { e, score, priority };
+      return { e, score, priority, review };
     })
     .sort((a, b) => a.score - b.score);
   const plan: { entry: Entry; reason: string }[] = [];
   let cursor = start;
-  for (const { e, priority } of candidates) {
+  for (const { e, priority, review } of candidates) {
     const target = e.kind === 3 ? source(e) : e;
     const deadline =
       target?.date === today ? Math.min(limit, minutes(target.time)) : limit;
@@ -183,7 +189,10 @@ export function suggest(
       };
       plan.push({
         entry,
-        reason: reason + (priority ? " · Prioridad personal" : ""),
+        reason:
+          reason +
+          (priority ? " · Prioridad personal" : "") +
+          (review ? " · Repaso recomendado por tus últimas notas" : ""),
       });
       cursor = from + duration + 5;
       break;

@@ -2,11 +2,11 @@
 
 **Study smarter, stress less.**
 
-StudyPilot is a Spanish-language web app for planning study time. See deadlines and study sessions on one calendar, check off today's tasks, and reserve free time. **Studia**, the built-in assistant, can turn a typed or dictated request into several calendar changes at once.
+StudyPilot is a Spanish-language web app for planning study time and tracking grades. See deadlines and study sessions on one calendar, reserve free time and compare results in **Analytics**. **Studia**, the built-in assistant, can turn a typed or dictated request into several calendar changes at once.
 
 The responsive layout adapts the menu, calendar and chat to phones, tablets and desktops.
 
-**Status** · Working local prototype. The planner runs without an OpenAI API key. Studia chat and dictation require one.
+**Status** · Working local prototype. The planner, Analytics and daily recommendations run without an OpenAI API key. Studia chat and dictation require one.
 
 ## Run locally
 
@@ -31,19 +31,7 @@ SMTP_FROM="StudyPilot <studia@example.com>"
 | `SMTP_HOST` | Your provider's outgoing mail hostname, without a URL scheme or port. |
 | `SMTP_PORT` | Use `465` for implicit TLS or `587` for STARTTLS, according to your provider. The default is `587`. |
 | `SMTP_USER` | SMTP login, usually the full mailbox address. |
-| `SMTP_PASS` | SMTP password or provider-issued app password. Escape any literal dollar sign as `\# StudyPilot
-
-**Study smarter, stress less.**
-
-StudyPilot is a Spanish-language web app for planning study time. See deadlines and study sessions on one calendar, check off today's tasks, and reserve free time. **Studia**, the built-in assistant, can turn a typed or dictated request into several calendar changes at once.
-
-The responsive layout adapts the menu, calendar and chat to phones, tablets and desktops.
-
-**Status** · Working local prototype. The planner runs without an OpenAI API key. Studia chat and dictation require one.
-
-## Run locally
-
-. |
+| `SMTP_PASS` | SMTP password or provider-issued app password. Escape any literal dollar sign as `\$`. |
 | `SMTP_FROM` | Optional display name and authorized sender address. Defaults to `SMTP_USER`. |
 
 SMTP is required for registration, email verification, password recovery and email reminders. Existing users can sign in without SMTP. Verification codes expire after ten minutes or five incorrect guesses. Wait one minute before requesting a replacement. Existing users can verify their address in **Mi cuenta**.
@@ -80,7 +68,33 @@ New accounts start empty. Data from the earlier browser-only prototype is not au
 
 The daily plan shows activities in time order. Completing a revision session leaves the exam on your calendar. Extracurricular activities and free time appear in the plan without counting toward task progress. The Pomodoro timer supports sessions from 1 to 180 minutes.
 
-Choose **Tiempo libre** to reserve a day, an inclusive date range, or the same hours on several days. No reason is required. StudyPilot asks for confirmation if a new or rescheduled event starts inside protected time. A block from 16:00 to 18:00 permits an event starting at 18:00. The check uses start times and does not detect an earlier activity running into a block.
+Choose **Tiempo reservado** to protect a day, a date range or a weekly time slot. StudyPilot asks for confirmation when an event starts inside protected time or a study session overlaps it. A block from 16:00 to 18:00 permits an event starting at 18:00.
+
+Open **¿Qué estudio ahora?** for a proposed study plan. Choose a time budget or a lighter session and review the plan before adding it. The Home widget column scrolls even when its scrollbar is hidden.
+
+Under **Ajustes → Studia**, **Personalizar mi plan según mis hábitos de estudio** uses completed study sessions from the last 28 days. With at least three recorded durations, StudyPilot uses their median, limited to 10–90 minutes. It also gives slightly less priority to subjects studied in the last three days. Turning this off restores a 25-minute baseline and removes that adjustment.
+
+## Track grades in Analytics
+
+1. Choose a subject from your profile or type a new name. Select an assessment type or choose **Otro** for a custom label. Enter the date and score from 0 to 10. The description and percentage weight toward the final grade are optional.
+2. Save the grade. The history lists the newest assessments first and lets you edit or delete individual results.
+3. Filter by subject to see the simple average and highest score. Compare averages by subject, assessment type or school term in the bar chart. Terms run September–December, January–March and April–August. The scatter plot shows individual scores over time.
+
+For a selected subject, the weighted average uses only positive weights and divides by their sum. For example, an 8 worth 25% and a 6 worth 50% give **6.67 across 75%** of the final grade. If the total exceeds 100%, Analytics asks you to review the weights.
+
+### Record a result from the calendar
+
+Use **+ Nota** in the daily plan or choose a pending exam or assignment in Analytics. StudyPilot fills in the date, assessment type, title as the description and linked subject when available. Selecting an existing score opens it for editing.
+
+The **Notas pendientes** Home widget lists exams and assignments once their scheduled time passes or you mark them complete. Use **×** to dismiss a reminder while keeping the event available for grading. Restore dismissed reminders or hide the entire widget under **Ajustes → Widgets de Inicio**.
+
+StudyPilot checks grades entered directly in Analytics before showing reminders. Explicit calendar links take precedence. For manual entries it compares date, type and subject, using an exact title and description match to resolve ties or identify events without a subject. Ambiguous results stay pending.
+
+### Use grades in Studia and daily planning
+
+Enable **Usar Analytics en Studia y en mi plan diario** under **Ajustes → Studia**. This option is off by default and independent of session-based personalization. **Consultar a Studia** then opens the chat from Analytics. Ask about averages, progress across terms or which subjects to review before upcoming deadlines. Studia has read-only access to the grade summary.
+
+The daily planner gives a modest priority boost to a profile subject when its latest two or three grades this school year average below 6 out of 10. A single result never triggers the boost. The plan explains the recommendation, respects reserved time and skips this adjustment in light mode.
 
 ## Working with Studia
 
@@ -93,6 +107,8 @@ Studia can create, edit and delete several events in one request. **Deshacer úl
 **Dictation** shows a live waveform and elapsed time. Cancel to discard the recording or confirm to send it for transcription. Review the editable draft before sending it to Studia. Recording has no one-minute cutoff. Requests are limited to 25 MB and messages to 8,000 characters.
 
 ### Replies and memory
+
+When the chat input is empty, three suggested questions combine recent conversation follow-ups with local suggestions based on the time, calendar and optional Analytics data. Select one to edit it before sending. Use the refresh button to see other ideas. Studia generates follow-ups alongside its reply, so cycling through suggestions needs no additional API request.
 
 The chat and Home widget render Markdown as Studia types, including headings, bold text, lists and tables. Both areas remain scrollable by keyboard, mouse or touch with the scrollbars hidden.
 
@@ -119,10 +135,13 @@ These checks run while the page is visible between 08:00 and 21:00 local time. T
 
 | Data | Where it goes |
 | --- | --- |
-| Accounts, academic profiles, events, chat history and widget settings | SQLite on the local server under `.studypilot/data/` |
+| Accounts, academic profiles, events, grades, dismissed grade reminders, chat history and settings | SQLite on the local server under `.studypilot/data/` |
 | Pomodoro duration, menu state and greeting rotation | Browser storage, keyed by account |
 | Sent chat messages | OpenAI receives the message, local date and time, calendar, subjects, age and course if supplied, up to three recent exchanges and saved planning preferences |
+| Optional Analytics context | When enabled, each chat request also sends OpenAI grade counts, averages by subject, term and type, weight totals, review priorities and up to five recent results per subject with dates, types, scores and weights. Grade descriptions are excluded from this summary. |
 | Confirmed recordings | OpenAI receives the audio for transcription. The transcript stays in the draft until you send it. |
+
+Turning off the Analytics integration stops sending the grade summary and excludes exchanges marked as using Analytics from recent chat context. Those replies remain visible until you clear the conversation. Studia is instructed to keep grades out of saved planning memories.
 
 Each account has a separate file at `.studypilot/data/<account-id>/recuerdos.md`. The server migrates existing planning notes from SQLite on first access. The Contexto tab and event attachments have been removed. Previously uploaded materials remain in the local database until account deletion. Studia can no longer access them.
 
@@ -136,9 +155,14 @@ Passwords are hashed with salted scrypt. Sessions use HTTP-only cookies and expi
 
 StudyPilot uses Next.js, React, TypeScript, CSS and Node's built-in SQLite module.
 
+Run `node --test tests/*.cjs` for the automated tests, `npx tsc --noEmit` for type checking and `npm run build` for a production build. The scheduled email worker loads only in the Node.js runtime.
+
 | Area | Source |
 | --- | --- |
-| Dashboard, calendar and settings | [page.tsx](app/page.tsx), [planner.ts](app/planner.ts), [style.css](app/style.css) |
+| Dashboard, calendar and settings | [Dashboard.tsx](app/Dashboard.tsx), [planner.ts](app/planner.ts), [style.css](app/style.css) |
+| Grades, charts and calendar matching | [Analytics.tsx](app/Analytics.tsx), [analytics.module.css](app/analytics.module.css), [gradeMatches.ts](app/gradeMatches.ts) |
+| Grade summaries and daily planning | [gradeInsights.ts](app/gradeInsights.ts), [copilot.ts](app/copilot.ts), [DailyPlan.tsx](app/DailyPlan.tsx) |
+| Suggested questions | [studiaSuggestions.ts](app/studiaSuggestions.ts) |
 | Accounts and sessions | [Account.tsx](app/Account.tsx), [server.ts](app/server.ts), [account route](app/api/account/route.ts) |
 | Chat, dictation and model requests | [Studia.tsx](app/Studia.tsx), [Studia route](app/api/studia/route.ts) |
 | Calendar actions and proactive rules | [actions.ts](app/actions.ts), [signals.ts](app/signals.ts) |
@@ -151,6 +175,7 @@ Write code, comments, documentation and commit messages in English. Keep interfa
 
 The following features are planned or under consideration.
 
-- **Academic results** — Record grades and grading scales by subject, review extracted report card data before saving it, and adapt revision suggestions to results and student feedback.
+- **Academic results** — Set subject goals, compare school years and explore study time alongside grades.
+- **Studia summaries** — Highlight progress and suggest next steps directly in Analytics.
 - **Planning** — Add recurring activities, travel time, weekly availability and a persistent history of calendar changes.
 - **Personalization** — Explore more interface languages, dashboard layouts and additional SP tools.

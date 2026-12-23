@@ -283,6 +283,59 @@ progress {
 .task svg {
   width: 17px;
 }
+#grade-reminders {
+  max-height: 38vh;
+  overflow: auto;
+  background: #fffaf0;
+}
+#grade-reminders h2 {
+  text-transform: none;
+  font-size: 21px;
+}
+#grade-reminders h2 small {
+  margin-left: auto;
+  background: #fce7b6;
+  border-radius: 12px;
+  padding: 1px 8px;
+  font: 800 14px Nunito;
+}
+.grade-reminder {
+  display: flex;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px dashed #65421933;
+}
+.grade-reminder div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.grade-reminder strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.25;
+  margin-bottom: 3px;
+}
+.grade-reminder small {
+  display: block;
+  font-size: 12px;
+  color: #756d61;
+}
+.grade-reminder button:last-child {
+  padding: 5px;
+}
+.grade-link {
+  margin-left: 6px;
+  white-space: nowrap;
+  background: #dee9dc;
+  color: #344f43;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 5px 8px;
+}
+.grade-link:hover {
+  background: #c6dace;
+}
 .fixed-dot {
   flex: 0 0 10px;
   height: 10px;
@@ -319,7 +372,7 @@ progress {
 #timer {
   background: #eee8fa;
 }
-strong {
+#timer strong {
   display: block;
   text-align: center;
   font-size: 48px;
@@ -543,7 +596,7 @@ nav button[aria-current="page"] {
   progress {
     margin: 4px 0;
   }
-  strong {
+  #timer strong {
     font-size: clamp(32px, 5vh, 48px);
     margin: 0;
   }
@@ -749,6 +802,20 @@ nav button[aria-current="page"] {
 }
 main[hidden] {
   display: none;
+}
+.chat-prompts {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chat-prompts button {
+  overflow-wrap: anywhere;
+  border-radius: 16px;
+  background: #dee9dc;
+  color: #344f43;
+  font-size: 13px;
+}
+.chat-prompts button:hover {
+  background: #c6dace;
 }
 .chat {
   position: relative;
@@ -1216,7 +1283,7 @@ nav:not(.compact) b span {
 @media (max-width: 700px) {
   nav {
     display: grid;
-    grid-template-columns: 44px repeat(4, minmax(0, 1fr));
+    grid-template-columns: 40px repeat(5, minmax(0, 1fr));
     padding: 6px 4px;
     border: 0;
     border-bottom: 1px solid #dedacc;
@@ -1231,7 +1298,7 @@ nav:not(.compact) b span {
     padding: 4px 1px;
     min-width: 0;
     min-height: 44px;
-    font-size: clamp(11px, 3.4vw, 14px);
+    font-size: clamp(10px, 2.85vw, 14px);
     line-height: 18px;
   }
   nav button[aria-current="page"] {
@@ -1307,7 +1374,24 @@ nav:not(.compact) b span {
   padding: 16px 0;
   cursor: pointer;
 }
+.switches p {
+  margin: -7px 0 16px;
+}
+.switches p:last-child {
+  margin-bottom: 0;
+}
+.switches .notice-interval {
+  border: 0;
+  padding: 0 0 16px;
+  font-size: 14px;
+}
+.notice-interval select {
+  width: auto;
+  margin: 0;
+  padding: 6px 10px;
+}
 .switches input {
+  flex-shrink: 0;
   order: 1;
   appearance: none;
   background: #d6d3cb;
@@ -1338,10 +1422,12 @@ nav:not(.compact) b span {
   }
 }
 
+aside,
 .thread,
 #studia-widget .last-reply {
   scrollbar-width: none;
 }
+aside::-webkit-scrollbar,
 .thread::-webkit-scrollbar,
 #studia-widget .last-reply::-webkit-scrollbar {
   display: none;
