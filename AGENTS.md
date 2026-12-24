@@ -1,3 +1,8 @@
+## Language conventions
+
+- Write all commit messages and code in English, including identifiers, comments, documentation, tests, and internal log messages.
+- Write all user-facing app text in Spanish, including labels, notifications, validation messages, and errors shown to users. Keep Spanish as the only UI language until the project adds support for other languages.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
