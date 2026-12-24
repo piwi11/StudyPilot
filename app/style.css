@@ -1493,7 +1493,16 @@ aside::-webkit-scrollbar,
 .markdown a,
 .memories a {
   color: #34584a;
-  text-decoration: underline;
+  text-decoration: none;
+  font-weight: 700;
+}
+:is(.markdown, .memories) a:is(:hover, :focus-visible) {
+  color: #387458;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.markdown, .memories) a {
+    transition: color 160ms ease;
+  }
 }
 .markdown table {
   display: table;

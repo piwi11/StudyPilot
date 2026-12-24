@@ -12,8 +12,13 @@
   text-decoration: none;
   font-weight: 800;
 }
-.page a:not(.brand):hover {
-  text-decoration: underline;
+.page a:not(.brand, .action):is(:hover, :focus-visible) {
+  color: #387458;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page a {
+    transition: color 160ms ease, background-color 160ms ease;
+  }
 }
 .bar,
 .links,
@@ -43,9 +48,8 @@
   padding: 13px 22px;
   border-radius: 14px;
 }
-.page .action:hover {
+.page .action:is(:hover, :focus-visible) {
   background: #416655;
-  text-decoration: none;
 }
 .hero {
   padding: 100px 0 125px;
