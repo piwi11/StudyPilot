@@ -82,6 +82,14 @@ Under **Ajustes → Studia**, **Personalizar mi plan según mis hábitos de estu
 
 For a selected subject, the weighted average uses only positive weights and divides by their sum. For example, an 8 worth 25% and a 6 worth 50% give **6.67 across 75%** of the final grade. If the total exceeds 100%, Analytics asks you to review the weights.
 
+### Import grades from a file
+
+Open **Analytics → Importar notas** and select a file for one student. StudyPilot reads structured CSV, TSV and TXT tables up to 1 MB in the browser. Use columns such as `Subject,Type,Date,Score,Weight,Description` or their Spanish equivalents. Dates can use YYYY-MM-DD or day/month/year. A score of 18/20 or 90% becomes 9 out of 10.
+
+For Excel, Word, OpenDocument Text (ODT), PDF, PNG, JPEG, WebP or unrecognized tables, **Leer con Studia** sends the selected file to OpenAI using the configured chat model. For OpenDocument spreadsheets (ODS), the local server extracts sheet names and cell values and sends only that text. Large or encrypted spreadsheets may need to be exported to CSV. This separate, on-demand action works even when ongoing Analytics sharing is off. Remove unnecessary personal information first. StudyPilot does not retain the original file or add it to chat history. File support depends on the selected model. Use files up to 25 MB and 100 grades per import.
+
+Compare the preview with the original, edit individual fields or fill missing dates and assessment types in bulk. Possible duplicates start unchecked. Only selected rows are added when you confirm. Existing grades are preserved.
+
 ### Record a result from the calendar
 
 Use **+ Nota** in the daily plan or choose a pending exam or assignment in Analytics. StudyPilot fills in the date, assessment type, title as the description and linked subject when available. Selecting an existing score opens it for editing.

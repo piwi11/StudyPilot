@@ -4,6 +4,7 @@ import {
   Sparkles,
   ChartScatter,
   NotebookPen,
+  ChevronDown,
   Pencil,
   Trash2,
   Check,
@@ -11,6 +12,7 @@ import {
 import type { Subject } from "./Account";
 import { categories, key, type Entry } from "./planner";
 import styles from "./analytics.module.css";
+import GradeImport from "./GradeImport";
 import { term, mean, weights } from "./gradeInsights";
 
 export type Grade = {
@@ -122,6 +124,7 @@ function Charts({ rows }: { rows: Grade[] }) {
 }
 
 export default function Analytics({
+  account,
   openStudia,
   pending,
   initialGrade,
@@ -131,6 +134,7 @@ export default function Analytics({
   change,
 }: {
   pending: Entry[];
+  account: string;
   openStudia?: () => void;
   initialGrade?: Grade;
   initialEvent?: Entry;
@@ -139,6 +143,7 @@ export default function Analytics({
   change: (grades: Grade[]) => void;
 }) {
   const [event, setEvent] = useState(initialEvent);
+  const [expanded, setExpanded] = useState(!!initialEvent || !!initialGrade);
   const [edit, setEdit] = useState<Grade>(initialGrade);
   const [custom, setCustom] = useState(!!edit && !kinds.includes(edit.kind));
   const subjectName = subjects.find((s) => s.id === event?.subjectId)?.name;
@@ -158,6 +163,7 @@ export default function Analytics({
   const rows = all.filter((g) => !selected || g.subject === selected);
   const { total, weightedMean } = weights(rows);
   function reset() {
+    setExpanded(false);
     setEvent(undefined);
     setEdit(undefined);
     setCustom(false);
@@ -168,6 +174,15 @@ export default function Analytics({
       <div className={styles.wrap}>
         <div className={styles.heading}>
           <h1>Analytics</h1>
+          <GradeImport
+            account={account}
+            subjects={subjects}
+            grades={all}
+            onImport={(added) => {
+              change([...added, ...grades]);
+              setFilter("");
+            }}
+          />
           {openStudia && (
             <button className="primary" onClick={openStudia}>
               <Sparkles /> Consultar a Studia
@@ -176,173 +191,191 @@ export default function Analytics({
         </div>
         <section>
           <h2>
-            <NotebookPen />
-            {edit
-              ? "Editar nota"
-              : event
-                ? "Nota del calendario"
-                : "Nueva nota"}
+            <button
+              type="button"
+              className={styles.toggle}
+              aria-expanded={expanded}
+              aria-controls="grade-editor"
+              onClick={() => setExpanded((open) => !open)}
+            >
+              <NotebookPen />
+              {edit
+                ? "Editar nota"
+                : event
+                  ? "Nota del calendario"
+                  : "Nueva nota"}
+              <ChevronDown aria-hidden="true" />
+            </button>
           </h2>
-          {!edit && !event && pending.length > 0 && (
-            <label>
-              ¿Ya tienes la nota?
-              <select
-                value=""
-                onChange={(e) => {
-                  setEvent(pending.find((item) => item.id === e.target.value));
-                  setCustom(false);
+          <div id="grade-editor" className={styles.editor} inert={!expanded}>
+            <div>
+              {!edit && !event && pending.length > 0 && (
+                <label>
+                  ¿Ya tienes la nota?
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      setEvent(
+                        pending.find((item) => item.id === e.target.value),
+                      );
+                      setCustom(false);
+                    }}
+                  >
+                    <option value="" disabled>
+                      Elegir un examen o trabajo del calendario
+                    </option>
+                    {pending.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {day(item.date)} · {categories[item.kind]} ·{" "}
+                        {item.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <form
+                ref={form}
+                key={edit?.id || event?.id || "new"}
+                className={styles.form}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const data = new FormData(e.currentTarget);
+                  const value = (name: string) =>
+                    String(data.get(name) || "").trim();
+                  const match = options.find(
+                    (s) => normalize(s) === normalize(value("subject")),
+                  );
+                  const subject = match || value("subject");
+                  const kind = custom ? value("custom") : value("kind");
+                  const grade = {
+                    id: edit?.id || crypto.randomUUID(),
+                    eventId: edit?.eventId ?? event?.id,
+                    subject,
+                    subjectId: subjects.find((s) => s.name === subject)?.id,
+                    kind:
+                      all.find((g) => normalize(g.kind) === normalize(kind))
+                        ?.kind || kind,
+                    date: value("date"),
+                    description: value("description"),
+                    score: Number(value("score")),
+                    weight: value("weight")
+                      ? Number(value("weight"))
+                      : undefined,
+                  };
+                  change([grade, ...grades.filter((g) => g.id !== grade.id)]);
+                  if (selected !== subject) setFilter("");
+                  reset();
                 }}
               >
-                <option value="" disabled>
-                  Elegir un examen o trabajo del calendario
-                </option>
-                {pending.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {day(item.date)} · {categories[item.kind]} · {item.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <form
-            ref={form}
-            key={edit?.id || event?.id || "new"}
-            className={styles.form}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = new FormData(e.currentTarget);
-              const value = (name: string) =>
-                String(data.get(name) || "").trim();
-              const match = options.find(
-                (s) => normalize(s) === normalize(value("subject")),
-              );
-              const subject = match || value("subject");
-              const kind = custom ? value("custom") : value("kind");
-              const grade = {
-                id: edit?.id || crypto.randomUUID(),
-                eventId: edit?.eventId ?? event?.id,
-                subject,
-                subjectId: subjects.find((s) => s.name === subject)?.id,
-                kind:
-                  all.find((g) => normalize(g.kind) === normalize(kind))
-                    ?.kind || kind,
-                date: value("date"),
-                description: value("description"),
-                score: Number(value("score")),
-                weight: value("weight") ? Number(value("weight")) : undefined,
-              };
-              change([grade, ...grades.filter((g) => g.id !== grade.id)]);
-              if (selected !== subject) setFilter("");
-              reset();
-            }}
-          >
-            <label>
-              Asignatura
-              <input
-                required
-                pattern=".*\S.*"
-                maxLength={80}
-                list="grade-subjects"
-                name="subject"
-                defaultValue={edit?.subject ?? subjectName}
-                placeholder="Ej. Matemáticas"
-              />
-            </label>
-            <datalist id="grade-subjects">
-              {options.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-            <label>
-              Tipo de evaluación
-              <select
-                name="kind"
-                defaultValue={
-                  edit
-                    ? custom
-                      ? "Otro"
-                      : edit.kind
-                    : event
-                      ? categories[event.kind]
-                      : "Examen"
-                }
-                onChange={(e) => setCustom(e.target.value === "Otro")}
-              >
-                {[...kinds, "Otro"].map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-            </label>
-            {custom && (
-              <label>
-                Nombre del tipo
-                <input
-                  name="custom"
-                  required
-                  pattern=".*\S.*"
-                  maxLength={45}
-                  defaultValue={edit?.kind}
-                  placeholder="Ej. Debate"
-                />
-              </label>
-            )}
-            <label>
-              Fecha
-              <input
-                type="date"
-                name="date"
-                required
-                min="1900-01-01"
-                max="9999-12-31"
-                defaultValue={edit?.date || event?.date || key(new Date())}
-              />
-            </label>
-            <label>
-              Nota sobre 10
-              <input
-                type="number"
-                name="score"
-                required
-                min="0"
-                max="10"
-                step="0.01"
-                placeholder="8,5"
-                defaultValue={edit?.score}
-              />
-            </label>
-            <label>
-              Peso final (%) <small>Opcional</small>
-              <input
-                type="number"
-                name="weight"
-                min="0"
-                max="100"
-                step="0.01"
-                placeholder="25"
-                defaultValue={edit?.weight}
-              />
-            </label>
-            <label className={styles.description}>
-              Descripción <small>Opcional</small>
-              <input
-                name="description"
-                maxLength={200}
-                placeholder="Ej. Ecuaciones de segundo grado"
-                defaultValue={edit?.description ?? event?.title}
-              />
-            </label>
-            <div className="row">
-              {(edit || event) && (
-                <button type="button" onClick={reset}>
-                  Cancelar
-                </button>
-              )}
-              <button className="primary">
-                <Check />
-                {edit ? "Guardar cambios" : "Guardar nota"}
-              </button>
+                <label>
+                  Asignatura
+                  <input
+                    required
+                    pattern=".*\S.*"
+                    maxLength={80}
+                    list="grade-subjects"
+                    name="subject"
+                    defaultValue={edit?.subject ?? subjectName}
+                    placeholder="Ej. Matemáticas"
+                  />
+                </label>
+                <datalist id="grade-subjects">
+                  {options.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+                <label>
+                  Tipo de evaluación
+                  <select
+                    name="kind"
+                    defaultValue={
+                      edit
+                        ? custom
+                          ? "Otro"
+                          : edit.kind
+                        : event
+                          ? categories[event.kind]
+                          : "Examen"
+                    }
+                    onChange={(e) => setCustom(e.target.value === "Otro")}
+                  >
+                    {[...kinds, "Otro"].map((k) => (
+                      <option key={k}>{k}</option>
+                    ))}
+                  </select>
+                </label>
+                {custom && (
+                  <label>
+                    Nombre del tipo
+                    <input
+                      name="custom"
+                      required
+                      pattern=".*\S.*"
+                      maxLength={45}
+                      defaultValue={edit?.kind}
+                      placeholder="Ej. Debate"
+                    />
+                  </label>
+                )}
+                <label>
+                  Fecha
+                  <input
+                    type="date"
+                    name="date"
+                    required
+                    min="1900-01-01"
+                    max="9999-12-31"
+                    defaultValue={edit?.date || event?.date || key(new Date())}
+                  />
+                </label>
+                <label>
+                  Nota sobre 10
+                  <input
+                    type="number"
+                    name="score"
+                    required
+                    min="0"
+                    max="10"
+                    step="0.01"
+                    placeholder="8,5"
+                    defaultValue={edit?.score}
+                  />
+                </label>
+                <label>
+                  Peso final (%) <small>Opcional</small>
+                  <input
+                    type="number"
+                    name="weight"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    placeholder="25"
+                    defaultValue={edit?.weight}
+                  />
+                </label>
+                <label className={styles.description}>
+                  Descripción <small>Opcional</small>
+                  <input
+                    name="description"
+                    maxLength={200}
+                    placeholder="Ej. Ecuaciones de segundo grado"
+                    defaultValue={edit?.description ?? event?.title}
+                  />
+                </label>
+                <div className="row">
+                  {(edit || event) && (
+                    <button type="button" onClick={reset}>
+                      Cancelar
+                    </button>
+                  )}
+                  <button className="primary">
+                    <Check />
+                    {edit ? "Guardar cambios" : "Guardar nota"}
+                  </button>
+                </div>
+              </form>
             </div>
-          </form>
+          </div>
         </section>
         {all.length > 0 && (
           <>
@@ -401,8 +434,13 @@ export default function Analytics({
                   onClick={() => {
                     setEvent(undefined);
                     setEdit(g);
+                    setExpanded(true);
                     setCustom(!kinds.includes(g.kind));
-                    form.current?.scrollIntoView({ block: "center" });
+                    requestAnimationFrame(() =>
+                      form.current
+                        ?.closest("section")
+                        ?.scrollIntoView({ block: "start" }),
+                    );
                   }}
                 >
                   <Pencil />

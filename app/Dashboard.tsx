@@ -451,6 +451,7 @@ function Dashboard({ user: initial }: { user: User }) {
       </nav>
       {tab === "analytics" && (
         <Analytics
+          account={user.id}
           openStudia={studiaAnalytics ? () => setTab("chat") : undefined}
           subjects={subjects}
           grades={grades}
@@ -468,36 +469,39 @@ function Dashboard({ user: initial }: { user: User }) {
               <small>Guardado automático en tu cuenta</small>
             </header>
             <div className="account-grid">
-              <section>
-                <h2>
-                  <LayoutGrid />
-                  Widgets de Inicio
-                </h2>
-                <p>Elige qué quieres ver en tu escritorio.</p>
-                <div className="switches">
-                  {Object.entries(widgets).map(([id, name]) => (
-                    <label key={id}>
-                      <input
-                        type="checkbox"
-                        checked={!hidden.includes(id)}
-                        onChange={() =>
-                          setHidden(
-                            hidden.includes(id)
-                              ? hidden.filter((x) => x !== id)
-                              : [...hidden, id],
-                          )
-                        }
-                      />
-                      {name}
-                    </label>
-                  ))}
-                </div>
-                {dismissedGradeEvents.length > 0 && (
-                  <button onClick={() => setDismissedGradeEvents([])}>
-                    <RotateCcw /> Recuperar avisos de notas ocultos
-                  </button>
-                )}
-              </section>
+              <div className="settings-left">
+                <section>
+                  <h2>
+                    <LayoutGrid />
+                    Widgets de Inicio
+                  </h2>
+                  <p>Elige qué quieres ver en tu escritorio.</p>
+                  <div className="switches">
+                    {Object.entries(widgets).map(([id, name]) => (
+                      <label key={id}>
+                        <input
+                          type="checkbox"
+                          checked={!hidden.includes(id)}
+                          onChange={() =>
+                            setHidden(
+                              hidden.includes(id)
+                                ? hidden.filter((x) => x !== id)
+                                : [...hidden, id],
+                            )
+                          }
+                        />
+                        {name}
+                      </label>
+                    ))}
+                  </div>
+                  {dismissedGradeEvents.length > 0 && (
+                    <button onClick={() => setDismissedGradeEvents([])}>
+                      <RotateCcw /> Recuperar avisos de notas ocultos
+                    </button>
+                  )}
+                </section>
+                <MemoryPanel account={user.id} />
+              </div>
               <section>
                 <h2>
                   <Sparkles />
@@ -593,7 +597,6 @@ function Dashboard({ user: initial }: { user: User }) {
                 </div>
               </section>
             </div>
-            <MemoryPanel account={user.id} />
           </div>
         </main>
       )}
