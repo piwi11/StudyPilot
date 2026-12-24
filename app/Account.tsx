@@ -35,6 +35,7 @@ export type State = {
   voiceModel: string;
   items: Entry[];
   hidden: string[];
+  widgetOrder: string[];
   subjects: Subject[];
   history: Turn[];
   proactive: boolean;

@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import { gradeInsights } from "./gradeInsights";
 import {
+  GripVertical,
   Send,
   ChartColumn,
   PanelLeftClose,
@@ -160,6 +161,23 @@ import { Access, Profile, useSave, type User } from "./Account";
 export default function Page() {
   return <Access>{(user) => <Dashboard user={user} />}</Access>;
 }
+const widgets = {
+  studia: "Studia",
+  copilot: "¿Qué estudio ahora?",
+  plan: "Plan del día",
+  gradeReminders: "Notas pendientes",
+  timer: "Pomodoro",
+  deadlines: "Próximas entregas",
+};
+type WidgetId = keyof typeof widgets;
+const ids = Object.keys(widgets) as WidgetId[];
+
+function moveWidget(order: WidgetId[], from: number, to: number) {
+  const next = [...order];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
 function Dashboard({ user: initial }: { user: User }) {
   const [user, setUser] = useState(initial);
   const name = user.username;
@@ -246,6 +264,20 @@ function Dashboard({ user: initial }: { user: User }) {
     [weekly, setWeekly] = useState(false),
     [draft, setDraft] = useState<Entry>(),
     [hidden, setHidden] = useState<string[]>(user.state.hidden || []);
+  const [widgetOrder, setWidgetOrder] = useState(() => {
+    const saved = user.state.widgetOrder ?? [];
+    return [
+      ...new Set(
+        [...saved, ...ids].filter((id): id is WidgetId =>
+          ids.some((key) => key === id),
+        ),
+      ),
+    ];
+  });
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const preview = drag
+    ? moveWidget(widgetOrder, drag.from, drag.to)
+    : widgetOrder;
   const modal = useRef<HTMLDialogElement>(null);
   const { warning, logout } = useSave(user, {
     studiaAnalytics,
@@ -255,6 +287,7 @@ function Dashboard({ user: initial }: { user: User }) {
     voiceModel,
     items,
     hidden,
+    widgetOrder,
     history,
     subjects,
     proactive,
@@ -362,14 +395,7 @@ function Dashboard({ user: initial }: { user: User }) {
     setHidden(hidden.filter((x) => x !== id));
     requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
   }
-  const widgets = {
-    studia: "Studia",
-    copilot: "¿Qué estudio ahora?",
-    plan: "Plan del día",
-    gradeReminders: "Notas pendientes",
-    timer: "Pomodoro",
-    deadlines: "Próximas entregas",
-  };
+
   return (
     <>
       <nav className={collapsed ? "compact" : ""}>
@@ -475,23 +501,90 @@ function Dashboard({ user: initial }: { user: User }) {
                     <LayoutGrid />
                     Widgets de Inicio
                   </h2>
-                  <p>Elige qué quieres ver en tu escritorio.</p>
-                  <div className="switches">
-                    {Object.entries(widgets).map(([id, name]) => (
-                      <label key={id}>
-                        <input
-                          type="checkbox"
-                          checked={!hidden.includes(id)}
-                          onChange={() =>
-                            setHidden(
-                              hidden.includes(id)
-                                ? hidden.filter((x) => x !== id)
-                                : [...hidden, id],
+                  <p>Activa los widgets y arrástralos para ordenar Inicio.</p>
+                  <div
+                    className="switches"
+                    onPointerMove={(e) => {
+                      if (
+                        !drag ||
+                        !e.currentTarget.hasPointerCapture(e.pointerId)
+                      )
+                        return;
+                      const rows = Array.from(e.currentTarget.children);
+                      const index = rows.findIndex(
+                        (row) => e.clientY < row.getBoundingClientRect().bottom,
+                      );
+                      const to = index === -1 ? rows.length - 1 : index;
+                      if (to !== drag.to) setDrag({ ...drag, to });
+                    }}
+                    onPointerUp={(e) => {
+                      if (
+                        drag &&
+                        e.currentTarget.hasPointerCapture(e.pointerId)
+                      ) {
+                        setWidgetOrder(preview);
+                        setDrag(null);
+                      }
+                    }}
+                    onLostPointerCapture={(e) => {
+                      if (e.target === e.currentTarget) setDrag(null);
+                    }}
+                  >
+                    {preview.map((id, index) => (
+                      <div
+                        className={
+                          drag?.to === index
+                            ? "widget-row moving"
+                            : "widget-row"
+                        }
+                        key={id}
+                      >
+                        <button
+                          type="button"
+                          className="widget-grip"
+                          aria-label={`Mover ${widgets[id]}, posición ${index + 1} de ${preview.length}`}
+                          title="Arrastra o usa las flechas arriba y abajo"
+                          onPointerDown={(e) => {
+                            if (e.button !== 0 || !e.isPrimary || drag) return;
+                            e.currentTarget
+                              .closest(".switches")
+                              ?.setPointerCapture(e.pointerId);
+                            setDrag({ from: index, to: index });
+                          }}
+                          onKeyDown={(e) => {
+                            if (
+                              drag ||
+                              !["ArrowUp", "ArrowDown"].includes(e.key)
                             )
-                          }
-                        />
-                        {name}
-                      </label>
+                              return;
+                            e.preventDefault();
+                            const to = index + (e.key === "ArrowUp" ? -1 : 1);
+                            if (to >= 0 && to < widgetOrder.length) {
+                              const button = e.currentTarget;
+                              setWidgetOrder(
+                                moveWidget(widgetOrder, index, to),
+                              );
+                              requestAnimationFrame(() => button.focus());
+                            }
+                          }}
+                        >
+                          <GripVertical />
+                        </button>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={!hidden.includes(id)}
+                            onChange={() =>
+                              setHidden(
+                                hidden.includes(id)
+                                  ? hidden.filter((x) => x !== id)
+                                  : [...hidden, id],
+                              )
+                            }
+                          />
+                          {widgets[id]}
+                        </label>
+                      </div>
                     ))}
                   </div>
                   {dismissedGradeEvents.length > 0 && (
@@ -746,9 +839,14 @@ function Dashboard({ user: initial }: { user: User }) {
             <section
               id="studia-widget"
               ref={setWidget}
+              style={{ order: widgetOrder.indexOf("studia") }}
               hidden={hidden.includes("studia")}
             />
-            <section id="copilot" hidden={hidden.includes("copilot")}>
+            <section
+              id="copilot"
+              style={{ order: widgetOrder.indexOf("copilot") }}
+              hidden={hidden.includes("copilot")}
+            >
               <Copilot
                 items={items}
                 now={today}
@@ -763,7 +861,11 @@ function Dashboard({ user: initial }: { user: User }) {
                 editPreferences={() => setTab("account")}
               />
             </section>
-            <section id="plan" hidden={hidden.includes("plan")}>
+            <section
+              id="plan"
+              style={{ order: widgetOrder.indexOf("plan") }}
+              hidden={hidden.includes("plan")}
+            >
               <h2>
                 <NotebookPen />
                 {isToday
@@ -833,7 +935,10 @@ function Dashboard({ user: initial }: { user: User }) {
               )}
             </section>
             {reminders.length > 0 && !hidden.includes("gradeReminders") && (
-              <section id="grade-reminders">
+              <section
+                style={{ order: widgetOrder.indexOf("gradeReminders") }}
+                id="grade-reminders"
+              >
                 <h2>
                   <ChartColumn /> Notas pendientes{" "}
                   <small>{reminders.length}</small>
@@ -876,10 +981,17 @@ function Dashboard({ user: initial }: { user: User }) {
                 })}
               </section>
             )}
-            <div hidden={hidden.includes("timer")}>
+            <div
+              style={{ order: widgetOrder.indexOf("timer") }}
+              hidden={hidden.includes("timer")}
+            >
               <Focus account={user.id} />
             </div>
-            <section id="deadlines" hidden={hidden.includes("deadlines")}>
+            <section
+              id="deadlines"
+              style={{ order: widgetOrder.indexOf("deadlines") }}
+              hidden={hidden.includes("deadlines")}
+            >
               <h2>Próximas entregas</h2>
               {pending.slice(0, 4).map((e) => (
                 <button key={e.id} className="deadline" onClick={() => edit(e)}>
