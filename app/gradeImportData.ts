@@ -1,3 +1,4 @@
+import { recordId } from "./recordId.js";
 import type { Grade } from "./Analytics";
 import type { Subject } from "./Account";
 
@@ -212,7 +213,7 @@ export function toGrade(row: Draft, subjects: Subject[]): Grade {
   if (!valid(row)) throw Error("Revisa los datos de la nota.");
   const subject = subjectFor(row.subject, subjects);
   return {
-    id: crypto.randomUUID(),
+    id: recordId(),
     subject: subject?.name || row.subject.trim(),
     subjectId: subject?.id,
     kind: row.kind.trim(),

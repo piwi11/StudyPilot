@@ -1,4 +1,5 @@
 "use client";
+import { recordId } from "./recordId.js";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { gradeInsights } from "./gradeInsights";
 import {
@@ -1053,7 +1054,7 @@ function Dashboard({ user: initial }: { user: User }) {
                       ? draft.title.trim() || categories[5]
                       : draft.title,
                   done: isTask(draft) && draft.done,
-                  id: draft.id || crypto.randomUUID(),
+                  id: draft.id || recordId(),
                 },
               ];
               if (!reviewSchedule(items, next)) return;

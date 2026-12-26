@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import path from "node:path";
+import { developmentAddresses } from "../scripts/lan.cjs";
 export const dataDir = path.resolve(
   ".studypilot",
   process.env.STUDYPILOT_TEST_DB === "1" ? "tests" : "data",
@@ -39,7 +40,9 @@ export function local(request: Request) {
   try {
     const origin = new URL(request.headers.get("origin") || request.url);
     return (
-      ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname) &&
+      (["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname) ||
+        (process.env.NODE_ENV === "development" &&
+          developmentAddresses().includes(origin.hostname))) &&
       origin.host === request.headers.get("host") &&
       (request.method === "GET" || !!request.headers.get("origin"))
     );

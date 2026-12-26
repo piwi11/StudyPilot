@@ -53,7 +53,15 @@ npm run build
 npm start -- --hostname 127.0.0.1
 ```
 
-Keep the server on loopback. This version uses local storage on the server and checks for local origins on write requests.
+Keep the production server on loopback. StudyPilot stores data on the server.
+
+### Test on a phone or ESP-Mosaico
+
+For phone access, run `npm run dev` and open `http://<computer-wifi-ip>:3000/home` on the same Wi-Fi network. Next.js may display a VPN address instead. Development mode accepts the computer's private IPv4 addresses and checks that browser writes come from the same host and port.
+
+For [StudyPilot-Mosaico](https://github.com/piwi11/StudyPilot-Mosaico), run `npm run dev:mosaico` instead. This enables `/api/mosaico` with `MOSAICO_ENABLED=1`. Enter the printed server URL on the device without `/home`. To select an interface, use `npm run dev:mosaico -- 192.168.1.20` with your computer's address. The server listens on all interfaces. Use a trusted network and a test account because HTTP carries credentials and audio without encryption.
+
+Sign in with a verified account email and the six-digit code sent via SMTP. Device sessions last 30 days. Swipe between the calendar and Studia, hold the microphone to record and release to send. Confirm proposed calendar changes within five minutes. Analytics remains read-only and follows the account sharing preference. Run `node tests/mosaico.cjs` to test with mock email and model responses.
 
 ## Plan your first week
 

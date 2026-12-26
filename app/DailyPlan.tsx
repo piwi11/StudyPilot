@@ -1,3 +1,4 @@
+import { recordId } from "./recordId.js";
 import { useEffect, useRef, useState } from "react";
 import { Sparkles, X, CalendarPlus } from "lucide-react";
 import { suggest, type AcademicProfile } from "./copilot";
@@ -134,7 +135,7 @@ export function Copilot({
             onClick={() => {
               const additions = plan.map(({ entry }) => ({
                 ...entry,
-                id: entry.id || crypto.randomUUID(),
+                id: entry.id || recordId(),
               }));
               save([
                 ...items.filter((e) => !additions.some((a) => a.id === e.id)),

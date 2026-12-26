@@ -1,3 +1,4 @@
+import { recordId } from "./recordId.js";
 import { useRef, useState } from "react";
 import {
   ChartBar,
@@ -248,7 +249,7 @@ export default function Analytics({
                   const subject = match || value("subject");
                   const kind = custom ? value("custom") : value("kind");
                   const grade = {
-                    id: edit?.id || crypto.randomUUID(),
+                    id: edit?.id || recordId(),
                     eventId: edit?.eventId ?? event?.id,
                     subject,
                     subjectId: subjects.find((s) => s.name === subject)?.id,

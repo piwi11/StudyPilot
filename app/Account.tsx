@@ -1,4 +1,5 @@
 "use client";
+import { recordId } from "./recordId.js";
 import { useEffect, useRef, useState } from "react";
 import {
   Send,
@@ -223,6 +224,7 @@ export function Access({
         setUser(null);
         setError("No se pudo conectar al servidor.");
       });
+    if (typeof BroadcastChannel === "undefined") return;
     const channel = new BroadcastChannel("sp-account");
     channel.onmessage = () => location.reload();
     return () => channel.close();
@@ -355,7 +357,8 @@ export function Access({
   );
 }
 function refreshAccounts() {
-  new BroadcastChannel("sp-account").postMessage("refresh");
+  if (typeof BroadcastChannel !== "undefined")
+    new BroadcastChannel("sp-account").postMessage("refresh");
   location.reload();
 }
 export function useSave(user: User, state: State) {
@@ -712,7 +715,7 @@ export function Profile({
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               const subject = {
-                id: editing?.id || crypto.randomUUID(),
+                id: editing?.id || recordId(),
                 name: String(f.get("name")).trim(),
                 short: String(f.get("short")).trim(),
                 language: String(f.get("language")).trim(),

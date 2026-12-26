@@ -1,3 +1,4 @@
+import { recordId } from "./recordId.js";
 import { categories, type Entry } from "./planner";
 export type Action = {
   operation: "create" | "update" | "delete";
@@ -48,7 +49,7 @@ export function applyAction(items: Entry[], action: Action) {
         notes: "",
         time: event.allDay ? "00:00" : event.time,
         done: false,
-        id: operation === "create" ? crypto.randomUUID() : event.id,
+        id: operation === "create" ? recordId() : event.id,
       },
     ];
   }
@@ -74,7 +75,7 @@ export function applyAction(items: Entry[], action: Action) {
     resourceIds: operation === "update" ? previous?.resourceIds : undefined,
     title,
     notes,
-    id: operation === "create" ? crypto.randomUUID() : event.id,
+    id: operation === "create" ? recordId() : event.id,
     done: event.kind !== 4 && event.done,
   };
   return operation === "create"
